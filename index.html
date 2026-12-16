@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Κτηματολόγιο και αγορά ακινήτων ανά ΟΤΑ</title>
+<meta name="evi:search" content="Map lens over Greece by cadastral municipality (ΟΤΑ) with two tabs: Hellenic Cadastre statistics and the property transfer register 2017–2026. A fixed circular lens sits on a full-screen map; coloured flags open radial bar charts around it for ownership type, land use, transfers per year, price per square metre, property category and zone price, compared with Greece. In the market tab municipalities are shaded by median housing price per m² for a chosen year. Similar to a magnifier lens map or radial chart ring.">
+<style>
+/* VOICE: a surveyor's instrument laid on the cadastral index map: quiet paper and sea, one graduated lens, readings that unfold around its rim.
+   TYPE: Arial throughout, as the owner asked; weight and size carry the hierarchy.
+   COLOUR: paper land, clear sea, slate ink for every UI state; category colours only in data; €/m² shown in one violet ramp on map, legend and chart. */
+:root{color-scheme:light dark;
+  --sea:light-dark(#c9d8e2,#13202a);--land:light-dark(#f2efe8,#252b31);--line:light-dark(#d4cdc0,#3c444c);
+  --landin:light-dark(#ffffff,#303841);--linein:light-dark(#2e3a44,#cdd5dc);--deline:light-dark(#958c7d,#6b747d);
+  --ring:light-dark(#ffffff,#ebe7de);--ringink:#1e2933;
+  --ink:light-dark(#1e2933,#e8ecef);--mute:light-dark(#556270,#9aa5af);--paper:light-dark(#ffffff,#1b2228);--rule:light-dark(#e4dfd5,#333b43);
+  --util:#e8e1d1;--utilink:#3f3a30;--price:light-dark(#5b489f,#9d8de0);
+  --serif:Arial,"Helvetica Neue",Helvetica,sans-serif;--sans:Arial,"Helvetica Neue",Helvetica,sans-serif;--cond:Arial,"Helvetica Neue",Helvetica,sans-serif;
+  --hl:#f08a24;--hld:#b4540a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sea);color:var(--ink);font:14px/1.45 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
+button,[tabindex]{-webkit-tap-highlight-color:transparent}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;z-index:1}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#bm{position:absolute;inset:0;pointer-events:none}
+#bmattr{position:absolute;right:8px;top:8px;z-index:3;font-size:11px;background:color-mix(in srgb,var(--paper) 85%,transparent);color:var(--mute);padding:2px 7px;border-radius:3px}
+#bmattr a{color:inherit}
+#map:active{cursor:grabbing}
+#map:focus-visible{outline:2px solid var(--ink);outline-offset:-4px}
+#ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#ov .flag{pointer-events:auto;cursor:pointer;transition:transform .5s cubic-bezier(.3,.7,.2,1)}
+#ov .flag text{font:bold 13.5px var(--cond);letter-spacing:.05em}
+@media(max-width:600px){#ov .flag text{font-size:11.5px}}
+#ov .flag:hover path{filter:brightness(1.12)}
+#ov .flag:focus-visible{outline:none}
+#ov .flag:focus-visible path{stroke:var(--ink);stroke-width:2px}
+#ov .bar{pointer-events:visiblePainted;cursor:default}
+#ov .bar:hover{stroke:var(--ink);stroke-width:1.5px}
+#ov .lbl{font:13px var(--cond);font-variant-numeric:tabular-nums;fill:var(--ink)}
+@media(max-width:600px){#ov .lbl{font-size:11.5px}}
+#ov .sc{font:11.5px var(--cond);fill:var(--mute);font-variant-numeric:tabular-nums}
+#ov .lbl .v{font-weight:600}
+#ov .lbl .n{fill:var(--mute)}
+#ov .rt{font-family:var(--serif);fill:var(--ringink)}
+.halo{paint-order:stroke;stroke:var(--land);stroke-width:3.5px;stroke-linejoin:round;stroke-opacity:.92}
+#status{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--paper);padding:10px 16px;border-radius:8px;color:var(--mute);box-shadow:0 2px 12px rgb(30 41 51/.18)}
+#tip{position:absolute;pointer-events:none;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:8px 10px;font:13px/1.35 var(--sans);box-shadow:0 4px 16px rgb(30 41 51/.16);display:none;max-width:300px}
+#tip .tt{font-weight:600;display:flex;align-items:center;gap:6px}
+#tip .tt i{flex:none;width:10px;height:10px;border-radius:2px}
+#tip .ts{color:var(--mute);font-size:12px}
+#tip dl{display:grid;grid-template-columns:auto auto;gap:1px 14px;margin:6px 0 0}
+#tip dt{color:var(--mute)}
+#tip dd{margin:0;text-align:end;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+</style>
+<div id="stage" role="region" aria-label="Χάρτης ΟΤΑ της Ελλάδας με φακό">
+  <div id="bm" aria-hidden="true"></div>
+  <div id="bmattr" hidden>Υπόβαθρο: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · δεδομένα <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+  <canvas id="map" tabindex="0" aria-label="Χάρτης: σύρετε ή χρησιμοποιήστε τα βέλη για μετακίνηση, + και − για μεγέθυνση"></canvas>
+  <svg id="ov" aria-label="Διαγράμματα γύρω από τον φακό"></svg>
+  <div id="status">Φόρτωση δεδομένων…</div>
+  <div id="tip"></div>
+  <p class="sr" id="srsum" aria-live="polite"></p>
+</div>
+
+<style>
+.key{position:fixed;z-index:2;left:14px;top:14px;width:344px;max-width:calc(100vw - 28px);background:var(--paper);border-radius:10px;box-shadow:0 1px 2px rgb(30 41 51/.12),0 10px 28px rgb(30 41 51/.12);padding:14px 16px 12px;max-height:calc(100vh - 28px);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.khead{display:flex;align-items:flex-start;gap:6px}
+.key h1{flex:1;font:700 21px/1.12 var(--serif);margin:2px 0 10px;text-wrap:balance}
+.ibtn{flex:none;width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--rule);border-radius:50%;background:var(--paper);color:var(--ink);cursor:pointer;padding:0;transition:background-color .15s}
+.ibtn:hover{background:color-mix(in srgb,var(--ink) 8%,var(--paper))}
+.ibtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.key.min #hidek svg{transform:rotate(180deg)}
+.vtabs{display:flex;gap:2px;margin:0 0 10px;border-bottom:1px solid var(--rule)}
+.vtabs button{font:500 13.5px var(--sans);background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:6px 10px 6px;color:var(--mute);cursor:pointer;min-height:36px;transition:color .15s,border-color .15s}
+.vtabs button:hover{color:var(--ink)}
+.vtabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.key.min .kbody{display:none}
+.goto{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:0 0 10px;align-items:end}
+.goto label{display:grid;gap:3px;font-size:11.5px;color:var(--mute)}
+.goto select{font:13px var(--sans);color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:5px;min-height:34px;padding:4px 6px;width:100%;cursor:pointer}
+.goto select:hover:not(:disabled){border-color:var(--mute)}
+.goto select:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.goto select:disabled{color:var(--mute);cursor:default}
+.key.min .goto{margin-bottom:0}
+@media(max-width:600px){.goto select{font-size:16px}}
+/* summary figures */
+.tot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:13px;margin:0 0 2px}
+.tot.t2{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;column-gap:10px}
+.tot span{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tot b{font-weight:600;text-align:end;font-variant-numeric:tabular-nums}
+/* theme sections: one grid, so swatch, name, lens and Greece line up in every row */
+.kcols{display:grid;grid-template-columns:minmax(0,1fr);gap:0 22px;align-items:start}
+@media(min-width:1280px){.key:not(.min){width:min(640px,46vw)}.kcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.key:not(.min) .goto{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.sec{display:grid;grid-template-columns:12px minmax(0,1fr) 50px 44px;column-gap:8px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--rule)}
+.ksec{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:end;background:none;border:0;padding:2px 0;margin:0;color:inherit;font:inherit;text-align:start;cursor:pointer;min-height:30px;border-radius:4px}
+.ksec:hover .kt{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.ksec .mk{align-self:end;margin-bottom:2px;width:12px;height:12px;border-radius:3px;border:2px solid var(--c);background:var(--c)}
+.ksec[aria-pressed=false] .mk{background:transparent}
+.ksec .kt{font:700 14px/1.2 var(--serif);text-wrap:balance}
+.ksec small{font:11px var(--sans);color:var(--mute);text-align:end}
+.kcov{grid-column:2/-1;font-size:11.5px;color:var(--mute);margin:-2px 0 3px}
+.kcov.lk{display:flex;gap:14px}.kcov.lk span{display:inline-flex;align-items:center;gap:5px}.kcov.lk svg{width:18px;height:6px}
+.krow{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center;min-height:19px;font-size:12.5px;line-height:19px;border-radius:3px}
+.krow i{width:12px;height:9px;border-radius:2px}
+.krow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.krow .lv{font-weight:600;text-align:end;font-variant-numeric:tabular-nums}
+.krow .g{color:var(--mute);text-align:end;font-size:12px;font-variant-numeric:tabular-nums}
+.sec.off .krow{opacity:.5}
+.spark{grid-column:1/-1;padding:0 0 2px}.spark svg{width:100%;height:46px;display:block;overflow:visible}
+/* map legend */
+.mleg{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:11.5px;color:var(--mute);margin:8px 0 0;padding-top:8px;border-top:1px solid var(--rule)}
+.mleg span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.mleg svg{width:24px;height:10px;overflow:visible}
+.cleg{margin:10px 0 0}
+.cleg .ct{font-size:12px;color:var(--ink);margin-bottom:4px}
+.cleg .ct b{font-weight:600}
+.cramp{position:relative;display:flex;align-items:stretch;gap:8px}
+.cbar{position:relative;flex:1;display:flex;height:12px;border-radius:2px;overflow:visible}
+.cbar i{flex:1}
+.cbar i:first-child{border-radius:2px 0 0 2px}.cbar i:last-child{border-radius:0 2px 2px 0}
+.cnd{flex:none;width:30px;height:12px;border-radius:2px;background:var(--land);box-shadow:inset 0 0 0 1px var(--line)}
+.cmark{position:absolute;top:-7px;width:0;height:0;transform:translateX(-5px);border:5px solid transparent;border-top:6px solid var(--ink);border-bottom:0}
+.cmark.gr{top:-4px;width:2.2px;height:20px;border:0;background:var(--ink);transform:translateX(-1.1px)}
+.cticks{position:relative;height:16px;margin-right:38px;font-size:10.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.cticks span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap}
+.cticks .u{right:-38px;left:auto;transform:none;width:30px;text-align:center}
+.ckey{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:11.5px;color:var(--mute);margin-top:4px}
+.ckey span{display:inline-flex;align-items:center;gap:5px}
+.ckey em{font-style:normal;display:inline-block;width:0;height:0;border:4px solid transparent}
+.ckey .a{border-top:5px solid var(--ink);border-bottom:0}.ckey .b{border:0;width:2.2px;height:11px;background:var(--ink)}
+.knote{font:italic 12px/1.4 var(--serif);color:var(--mute);margin-top:10px}
+.yrs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px}
+.yrs button{font:500 12px var(--sans);font-variant-numeric:tabular-nums;background:none;border:1px solid var(--rule);border-radius:4px;padding:2px 7px;color:var(--ink);cursor:pointer;min-height:28px;transition:background-color .15s,border-color .15s}
+.yrs button:hover{border-color:var(--mute)}
+.yrs button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.help{position:fixed;inset:0;background:rgb(20 28 35/.45);display:none;place-items:center;padding:16px;z-index:5}
+.help.show{display:grid}
+.help>div{background:var(--paper);max-width:600px;border-radius:10px;padding:22px 24px;max-height:85vh;overflow:auto;box-shadow:0 20px 60px rgb(0 0 0/.25)}
+.help h2{font:700 21px var(--serif);margin:0 0 10px}
+.help h3{font:700 17px var(--serif);margin:16px 0 6px}
+.help p{margin:0 0 10px;max-width:68ch}
+.help button{font:600 14px var(--sans);background:var(--ink);color:var(--paper);border:0;border-radius:6px;padding:10px 18px;min-height:44px;cursor:pointer}
+.src{position:fixed;z-index:0;right:12px;bottom:8px;left:12px;font-size:11.5px;line-height:1.35;color:var(--mute);text-align:end;text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 6px var(--land);pointer-events:none;text-wrap:balance}
+@media(max-width:600px){.key{width:auto;right:14px;padding:10px 12px}.key h1{font-size:19px;margin-bottom:6px}.src{font-size:10.5px;text-align:start}}
+</style>
+<section class="key" id="key" aria-label="Υπόμνημα">
+  <div class="khead">
+    <h1 id="ktitle">Κτηματολόγιο ανά ΟΤΑ</h1>
+    <button class="ibtn" id="helpb" type="button" aria-label="Πώς διαβάζεται ο χάρτης"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg></button>
+    <button class="ibtn" id="hidek" type="button" aria-expanded="true" aria-controls="kbody" aria-label="Σύμπτυξη υπομνήματος"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+  </div>
+  <div class="vtabs" role="tablist"><button type="button" role="tab" id="vt-kt" aria-selected="true">Κτηματολόγιο</button><button type="button" role="tab" id="vt-mk" aria-selected="false">Αγορά ακινήτων</button></div>
+  <div class="goto">
+    <label for="selN">Περιφερειακή Ενότητα (Νομός)<select id="selN" disabled><option value="">Φόρτωση…</option></select></label>
+    <label for="selO">ΟΤΑ (προ-Καποδιστριακός)<select id="selO" disabled><option value="">Επιλέξτε πρώτα Π.Ε.</option></select></label>
+  </div>
+  <div class="kbody" id="kbody"></div>
+</section>
+<div class="help" id="help" role="dialog" aria-modal="true" aria-labelledby="hh">
+  <div>
+    <h2 id="hh">Πώς διαβάζεται</h2>
+    <p>Ο φακός μένει σταθερός· σύρετε ή μεγεθύνετε τον χάρτη για να φέρετε άλλους ΟΤΑ κάτω από αυτόν. Ένας ΟΤΑ μετρά στον φακό όταν το περίγραμμά του φτάνει μέσα στον εσωτερικό κύκλο. Στο υπόβαθρο φαίνονται τα όρια όλων των Δημοτικών Ενοτήτων (2021)· τα λεπτότερα όρια είναι οι κτηματολογικοί ΟΤΑ.</p>
+    <p>Οι σημαίες «Είδος ιδιοκτησίας», «Χρήσεις γης», «CORINE Land Cover» και «Δασική πληροφορία» ανοίγουν από ένα ραβδόγραμμα γύρω από τον δακτύλιο, με μία ράβδο ανά κατηγορία. Το μήκος της ράβδου είναι η τιμή στον φακό· η σκούρα γραμμή που την τέμνει είναι η τιμή για όλη την Ελλάδα· η διάστικτη γραμμή είναι το άκρο της κλίμακας.</p>
+    <p>Οι μπεζ σημαίες αλλάζουν ανάμεσα σε όλους τους ΟΤΑ του φακού και μόνο σε αυτόν του κέντρου, και, στις χρήσεις γης, ανάμεσα σε ποσοστό εμβαδού και ποσοστό γεωτεμαχίων. Στα κινητά ανοίγει ένα διάγραμμα κάθε φορά.</p>
+    <p>Είδος ιδιοκτησίας: ποσοστό των γεωτεμαχίων που είναι απλά γεωτεμάχια, απλές κάθετες, απλές οριζόντιες ή οριζόντιες επί καθέτου. Χρήσεις γης: 7 ομάδες από το πρώτο ψηφίο του κωδικού κύριας χρήσης. Τα ποσοστά υπολογίζονται μόνο επί των γεωτεμαχίων με στοιχεία· όσα δεν έχουν (προκαταρκτική φάση, γεωτεμάχια χωρίς καταγεγραμμένη χρήση) μένουν εκτός, και η κάρτα δείχνει πόσο από τον φακό καλύπτεται. Όπου ο φακός δεν έχει καθόλου στοιχεία, το διάγραμμα μένει κενό· οι ΟΤΑ φαίνονται μόνο με τα όριά τους.</p>
+    <p>Δασική πληροφορία: οι 8 κατηγορίες των δασικών χαρτών (πεδίο KATHGORDX: ΔΔ, ΑΔ, ΠΔ, ΔΑ, ΧΧ, ΠΧ, ΑΧ, ΧΑ), ως ποσοστό της έκτασης των ΟΤΑ του φακού· τα εμβαδά υπολογίζονται από τις γεωμετρίες. ΟΤΑ χωρίς πολύγωνα δασικού χάρτη μετρούν με 0%.</p>
+    <p>CORINE Land Cover: οι 15 κατηγορίες του επιπέδου 2 του CORINE 2018, ως ποσοστό της έκτασης των ΟΤΑ του φακού. Τα εμβαδά υπολογίζονται στην ισοδύναμη προβολή EPSG:3035 από τα πολύγωνα CORINE ανά ΟΤΑ· τα χρώματα ακολουθούν το υπόμνημα του CORINE.</p>
+    <h3>Αγορά ακινήτων</h3>
+    <p>Η καρτέλα «Αγορά ακινήτων» δείχνει το Μητρώο Αξιών Μεταβιβάσεων Ακινήτων 2017–2026 (το 2026 έως 2 Δεκεμβρίου). Κάθε εγγραφή του μητρώου είναι ένα ακίνητο μιας μεταβίβασης, όχι ένα συμβόλαιο. Το «Δημοτικό ή Κοινοτικό Διαμέρισμα» αντιστοιχίστηκε σε κτηματολογικό ΟΤΑ με βάση το όνομα, μέσα στον ίδιο νομό και κοντά στον δήμο της εγγραφής. Για Ρόδο και Κω, που είναι εκτός κτηματογράφησης, ο χάρτης έχει τα όρια των ΟΤΑ χωρίς στοιχεία γεωτεμαχίων.</p>
+    <p>Χρώμα των ΟΤΑ: η διάμεση τιμή €/m² κατοικίας (διαμερίσματα και μονοκατοικίες) του επιλεγμένου έτους, όπου υπάρχουν τουλάχιστον 5 εγγραφές. Τιμή €/m²: Τίμημα Δικαιώματος / Επιφάνεια Κύριων Χώρων, ή / Επιφάνεια Οικοπέδου όταν δεν υπάρχουν κύριοι χώροι, μόνο για πλήρη κυριότητα σε ποσοστό 100%. Στα οικόπεδα το δικαίωμα και το ποσοστό είναι στα πεδία του οικοπέδου.</p>
+    <p>Οι ράβδοι ανά έτος δείχνουν το πλήθος των εγγραφών στον φακό· το σκουρότερο τμήμα είναι εντός ΑΠΑΑ, το ανοιχτό εκτός. Η σκούρα γραμμή εκεί είναι η πανελλαδική εξέλιξη κλιμακωμένη στο σύνολο του φακού, για να συγκρίνεται η τάση. Κάντε κλικ σε ράβδο έτους για να επιλέξετε το έτος. Οι διάμεσες τιμές με λιγότερες από 5 εγγραφές δεν εμφανίζονται.</p>
+    <button id="helpx" type="button">Κλείσιμο</button>
+  </div>
+</div>
+<div class="src" id="src">Δεδομένα: Ελληνικό Κτηματολόγιο, γεωτεμάχια λειτουργούντος, ανάρτησης και προκαταρκτικών, CORINE Land Cover 2018 (επίπεδο 2), εμβαδά σε EPSG:3035, δασικοί χάρτες (KATHGORDX), όρια ΟΤΑ από συνένωση των γεωτεμαχίων ανά 5 πρώτα ψηφία ΚΑΕΚ, υπόβαθρο: Δημοτικές Ενότητες 2021</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=new Intl.NumberFormat('el-GR');
+const f1=new Intl.NumberFormat('el-GR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const f2=new Intl.NumberFormat('el-GR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fp=x=>(x<1&&x>0?f2:f1).format(x)+'%';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PH={leitourgoun:'λειτουργούν',anartisi:'ανάρτηση',prokatarktiko:'προκαταρκτικά',ektos:'εκτός κτηματογράφησης'};
+const CITIES=[['Αθήνα',23.727,37.984],['Θεσσαλονίκη',22.944,40.64],['Πάτρα',21.734,38.246],['Ηράκλειο',25.144,35.339],['Λάρισα',22.419,39.639],['Βόλος',22.942,39.362],['Ιωάννινα',20.853,39.665],['Χανιά',24.018,35.512],['Καβάλα',24.401,40.937],['Αλεξανδρούπολη',25.874,40.847],['Σέρρες',23.548,41.085],['Καλαμάτα',22.114,37.039],['Ρόδος',28.224,36.434],['Κέρκυρα',19.921,39.624],['Κοζάνη',21.789,40.3],['Τρίκαλα',21.768,39.555],['Λαμία',22.434,38.9],['Χαλκίδα',23.594,38.464],['Κομοτηνή',25.406,41.119],['Δράμα',24.147,41.15],['Ξάνθη',24.887,41.135],['Τρίπολη',22.373,37.51],['Μυτιλήνη',26.555,39.105],['Χίος',26.136,38.368],['Άρτα',20.985,39.16],['Ρέθυμνο',24.473,35.366],['Βέροια',22.202,40.524],['Κατερίνη',22.502,40.272],['Ερμούπολη',24.941,37.445],['Αγρίνιο',21.409,38.622]];
+
+const TH={
+  own:{flag:'ΕΙΔΟΣ ΙΔΙΟΚΤΗΣΙΑΣ',title:'Είδος ιδιοκτησίας',col:'#3b4a5c',
+    cats:[{name:'Απλά γεωτεμάχια',sh:'Απλά γεωτεμάχια',col:'#16856d'},{name:'Απλές κάθετες',sh:'Απλές κάθετες',col:'#2a83d4'},{name:'Απλές οριζόντιες',sh:'Απλές οριζόντιες',col:'#e0641b'},{name:'Οριζόντιες επί καθέτου',sh:'Οριζόντιες επί καθέτου',col:'#9b28a8'}]},
+  lu:{flag:'ΧΡΗΣΕΙΣ ΓΗΣ',title:'Χρήσεις γης',col:'#3e6a2c',
+    cats:[{name:'Γεωργία, κτηνοτροφία, δάση',sh:'Γεωργία - δάση',col:'#4f9a35'},{name:'Βιομηχανία, ενέργεια',sh:'Βιομηχανία',col:'#8a3fae'},{name:'Εμπόριο, υπηρεσίες',sh:'Εμπόριο',col:'#2a83d4'},{name:'Κατοικία',sh:'Κατοικία',col:'#e0641b'},{name:'Μεταφορές, δίκτυα',sh:'Μεταφορές',col:'#7a6450'},{name:'Υδάτινα, παρόχθια',sh:'Υδάτινα',col:'#169eb5'},{name:'Λοιποί, κοινόχρηστοι χώροι',sh:'Λοιποί χώροι',col:'#b0941c'}]},
+  clc:{flag:'CORINE LAND COVER',title:'CORINE Land Cover 2018',col:'#1f5f73',
+    cats:[{name:'Αστικός ιστός',sh:'Αστικός ιστός',col:'#e6004d'},{name:'Βιομηχανικές, εμπορικές ζώνες και δίκτυα μεταφορών',sh:'Βιομηχ., εμπορ. ζώνες, μεταφορές',col:'#c040e0'},{name:'Ορυχεία, χώροι απόρριψης απορριμμάτων και εργοτάξια',sh:'Ορυχεία, απορρίμματα',col:'#8a00b0'},{name:'Τεχνητές μη γεωργικές ζώνες πρασίνου',sh:'Αστικό πράσινο',col:'#ff8ce8'},
+      {name:'Αρόσιμη γη',sh:'Αρόσιμη γη',col:'#d9c43a'},{name:'Μόνιμες καλλιέργειες',sh:'Μόνιμες καλλιέργειες',col:'#e68000'},{name:'Λιβάδια',sh:'Λιβάδια',col:'#b3b32a'},{name:'Ετερογενείς γεωργικές περιοχές',sh:'Ετερογενείς γεωργικές',col:'#f0b85a'},
+      {name:'Δάση',sh:'Δάση',col:'#1f9e33'},{name:'Συνδυασμοί θαμνώδους ή/και ποώδους βλάστησης',sh:'Θαμνώδης, ποώδης βλάστηση',col:'#8cc63f'},{name:'Ανοιχτοί χώροι με λίγη ή καθόλου βλάστηση',sh:'Λίγη ή καθόλου βλάστηση',col:'#a39d94'},
+      {name:'Υγρότοποι ενδοχώρας',sh:'Υγρότοποι ενδοχώρας',col:'#7f7fe6'},{name:'Παραθαλάσσιοι υγρότοποι',sh:'Παραθαλάσσιοι υγρότοποι',col:'#a3a3f0'},{name:'Χερσαία ύδατα',sh:'Χερσαία ύδατα',col:'#00a6d6'},{name:'Θαλάσσια ύδατα',sh:'Θαλάσσια ύδατα',col:'#4f86c6'}]},
+  fo:{flag:'ΔΑΣΙΚΗ ΠΛΗΡΟΦΟΡΙΑ',title:'Δασικοί χάρτες',col:'#4b5a22',
+    cats:[{name:'ΔΔ: δάσος ή δασική και στις δύο λήψεις',sh:'ΔΔ',col:'#1b7a2f'},{name:'ΑΔ: αγροτική στην παλαιά, δάσος ή δασική στη νεότερη λήψη',sh:'ΑΔ',col:'#5fae4a'},{name:'ΠΔ: κατηγορία ΠΔ (δασική)',sh:'ΠΔ',col:'#98c97c'},{name:'ΔΑ: δάσος ή δασική στην παλαιά, αγροτική στη νεότερη λήψη',sh:'ΔΑ',col:'#c9792b'},
+      {name:'ΧΧ: χορτολιβαδική και στις δύο λήψεις',sh:'ΧΧ',col:'#b9a73e'},{name:'ΠΧ: κατηγορία ΠΧ (χορτολιβαδική)',sh:'ΠΧ',col:'#d6cb84'},{name:'ΑΧ: αγροτική στην παλαιά, χορτολιβαδική στη νεότερη λήψη',sh:'ΑΧ',col:'#9fb46a'},{name:'ΧΑ: χορτολιβαδική στην παλαιά, αγροτική στη νεότερη λήψη',sh:'ΧΑ',col:'#a8603c'}]}
+};
+
+/* ---------- market (Μητρώο Αξιών Μεταβιβάσεων) ---------- */
+const YRS=[2017,2018,2019,2020,2021,2022,2023,2024,2025,2026];
+const MCATS=[{name:'Διαμέρισμα ή κατοικία (πλην μονοκατοικίας)',sh:'Διαμέρισμα',col:'#e0641b'},{name:'Μονοκατοικία',sh:'Μονοκατοικία',col:'#b23a2b'},{name:'Οικόπεδο (όλοι οι τύποι)',sh:'Οικόπεδο',col:'#4f9a35'},{name:'Επαγγελματική στέγη',sh:'Επαγγελματική',col:'#2a83d4'},{name:'Αποθήκη, γεωργικό ή κτηνοτροφικό κτίριο',sh:'Αποθήκη, γεωργ.',col:'#7a6450'},{name:'Θέση στάθμευσης',sh:'Στάθμευση',col:'#8a3fae'},{name:'Λοιπά κτίρια',sh:'Λοιπά',col:'#9b958b'}];
+const ZCATS=[['< 600 €','#fbe3b4'],['600–899 €','#f7c47e'],['900–1.199 €','#f09d4f'],['1.200–1.499 €','#de7330'],['1.500–1.999 €','#bf4f1e'],['2.000–2.999 €','#91340f'],['≥ 3.000 €','#5c1f08'],['χωρίς τιμή ζώνης','#bdb6aa']].map(([n,c])=>({name:'Τιμή ζώνης '+n,sh:n,col:c}));
+const TM={
+  yr:{flag:'ΜΕΤΑΒΙΒΑΣΕΙΣ ΑΝΑ ΕΤΟΣ',title:'Μεταβιβάσεις ανά έτος',col:'#9a4a17',unit:'n',cats:YRS.map(y=>({name:'Έτος '+y,sh:'’'+String(y).slice(2),col:'#c8692c'}))},
+  pyr:{flag:'€/m² ΚΑΤΟΙΚΙΑΣ ΑΝΑ ΕΤΟΣ',title:'€/m² κατοικίας ανά έτος',col:'#3d2c7c',unit:'€',cats:YRS.map(y=>({name:'Έτος '+y,sh:'’'+String(y).slice(2),col:'#7863b5'}))},
+  cat:{flag:'ΚΑΤΗΓΟΡΙΑ ΑΚΙΝΗΤΟΥ',title:'Κατηγορία ακινήτου',col:'#7a2e20',unit:'%',cats:MCATS},
+  zone:{flag:'ΤΙΜΗ ΖΩΝΗΣ',title:'Τιμή ζώνης (€/m²)',col:'#8a5a12',unit:'%',cats:ZCATS},
+  pcat:{flag:'€/m² ΑΝΑ ΚΑΤΗΓΟΡΙΑ',title:'Διάμεσο €/m² ανά κατηγορία',col:'#2e4f7a',unit:'€',cats:MCATS}
+};
+const CHB=[500,800,1100,1500,2000,3000],CHC=['#ebe6f4','#d3c9e9','#b6a7da','#9784c8','#7863b5','#5b489f','#3d2c7c'];
+const MINN=5;
+let view='kt',yr=8,openK=null,openM=['yr','pyr','cat'],FM=[],MK=null,mkLoading=false,MMETA=null;
+const TT=()=>view==='kt'?TH:TM;
+const U=()=>view==='kt'?F:FM;
+const yrLabel=()=>yr==null?'2017–2026':String(YRS[yr]);
+const fv=(u,x)=>x==null?'—':u==='%'?fp(x):u==='€'?fmt.format(Math.round(x))+' €':fmt.format(Math.round(x));
+function hsum(list,cats,yi){const NB=MMETA.nb,h=new Float64Array(NB);let n=0;
+  for(const f of list){const m=f.m;if(!m)continue;for(let y=0;y<m.length;y++){if(yi!=null&&y!==yi)continue;const r=m[y];if(!r)continue;
+    for(const c of cats){const sp=r.h[c];if(!sp)continue;for(let i=0;i<sp.length;i+=2){h[sp[i]]+=sp[i+1];n+=sp[i+1];}}}}
+  return {h,n};}
+function hmed(o){if(o.n<MINN)return null;const {nb,lo,hi}=MMETA,half=o.n/2;let c=0;
+  for(let b=0;b<nb;b++){const v=o.h[b];if(v&&c+v>=half){const fr=(half-c)/v;return 10**(lo+(b+fr)/nb*(hi-lo));}c+=v;}return null;}
+function magg(id,list){
+  const K=TM[id].cats.length;
+  if(id==='yr'){const v=new Array(K).fill(0),v2=new Array(K).fill(0);let t=0;
+    for(const f of list){const m=f.m;if(!m)continue;for(let y=0;y<K;y++){const r=m[y];if(!r)continue;let a=0,b=0;for(let c=0;c<7;c++){a+=r.k[2*c];b+=r.k[2*c+1];}v[y]+=a+b;v2[y]+=b;t+=a+b;}}
+    return {v:t>0?v:null,v2,cnt:v,tot:t};}
+  if(id==='pyr'){const v=[],n=[];for(let y=0;y<K;y++){const o=hsum(list,[0,1],y);v.push(hmed(o));n.push(o.n);}
+    return {v:v.some(x=>x!=null)?v:null,cnt:n,tot:d3.sum(n)};}
+  if(id==='pcat'){const v=[],n=[];for(let c=0;c<K;c++){const o=hsum(list,[c],yr);v.push(hmed(o));n.push(o.n);}
+    return {v:v.some(x=>x!=null)?v:null,cnt:n,tot:d3.sum(n)};}
+  const key=id==='cat'?'k':'z',cnt=new Array(K).fill(0),out=new Array(K).fill(0);let t=0;
+  for(const f of list){const m=f.m;if(!m)continue;for(let y=0;y<m.length;y++){if(yr!=null&&y!==yr)continue;const r=m[y];if(!r)continue;const a=r[key];
+    for(let c=0;c<K;c++){cnt[c]+=a[2*c]+a[2*c+1];out[c]+=a[2*c+1];t+=a[2*c]+a[2*c+1];}}}
+  return {v:t>0?cnt.map(x=>100*x/t):null,v2:t>0?out.map(x=>100*x/t):null,cnt,out,tot:t};
+}
+/* median €/m² of housing per unit for the selected year (map colours) */
+const CHO=new Map();
+function choro(){const k=String(yr);if(CHO.has(k))return CHO.get(k);const m=new Map();
+  for(const f of FM){const v=hmed(hsum([f],[0,1],yr));if(v!=null)m.set(f,v);}CHO.set(k,m);return m;}
+const chCol=v=>CHC[d3.bisectRight(CHB,v)];
+function buildMarket(j){
+  MMETA=j.meta;const byC=new Map(F.map(f=>[f.c,f]));
+  const deUnits=new Map();
+  for(const u of j.u){
+    const m=new Array(YRS.length).fill(null);
+    for(const [y,k,z,h] of u.y)m[y]={k,z,h};
+    let f;
+    if(u.c.startsWith('DE:')){const d=D[+u.c.slice(3)];if(!d)continue;
+      f={c:u.c,on:d.n,nn:null,d:d.n,de:true,path:d.path,bb:d.bb,vs:d.vs||new Float32Array(),ox:(d.bb[0]+d.bb[2])/2,oy:(d.bb[1]+d.bb[3])/2};}
+    else{f=byC.get(u.c);if(!f)continue;}
+    f.m=m;FM.push(f);
+  }
+}
+async function loadMarket(){
+  if(MK||mkLoading)return;mkLoading=true;
+  const st=document.createElement('div');st.id='status';st.textContent='Φόρτωση μητρώου μεταβιβάσεων…';$('stage').appendChild(st);
+  try{MK=await getJSON('data/market.json',n=>{st.textContent=`Φόρτωση μητρώου μεταβιβάσεων… ${f1.format(n/1e6)} MB`;});buildMarket(MK);st.remove();update();}
+  catch(err){st.textContent='Το μητρώο δεν φορτώθηκε: '+err.message;}
+  mkLoading=false;
+}
+function setView(v){
+  if(v===view)return;view=v;open=v==='kt'?openK:openM;
+  if(mobile&&open.length>1)open.splice(0,open.length-1);
+  $('vt-kt').setAttribute('aria-selected',String(v==='kt'));$('vt-mk').setAttribute('aria-selected',String(v==='mk'));
+  $('ktitle').textContent=v==='kt'?'Κτηματολόγιο ανά ΟΤΑ':'Αγορά ακινήτων ανά ΟΤΑ';
+  $('src').textContent=v==='kt'?SRC_KT:'Δεδομένα: Μητρώο Αξιών Μεταβιβάσεων Ακινήτων (ΑΑΔΕ), 2017–2026, Δημοτικά/Κοινοτικά Διαμερίσματα αντιστοιχισμένα σε κτηματολογικούς ΟΤΑ, €/m²: πλήρης κυριότητα 100%, τίμημα / επιφάνεια κύριων χώρων (ή οικοπέδου)';
+  for(const el of flagEls.values())el.remove();flagEls.clear();
+  hovOTA=null;if(v==='mk')loadMarket();update();
+}
+
+const canvas=$('map'),ctx=canvas.getContext('2d'),ov=$('ov');
+const hit=document.createElement('canvas').getContext('2d');
+// Web Mercator, so that the basemap tiles (OpenFreeMap) line up with the boundaries
+const proj=d3.geoMercator().fitExtent([[0,0],[1000,1000]],{type:'MultiPoint',coordinates:[[19.37,34.86],[29.65,41.75]]});
+// map units per km at a latitude (Mercator scale grows towards the north)
+const pxkmAt=lat=>{const a=proj([24,lat]),b=proj([24,lat+1/111.2]);return Math.hypot(a[0]-b[0],a[1]-b[1]);};
+const pxkm=pxkmAt(38.5);
+const CIT=CITIES.map(([n,x,y])=>{const p=proj([x,y]);return {n,x:p[0],y:p[1]};});
+let F=[],D=[],T=d3.zoomIdentity,W=0,H=0,dpr=1,cx=0,cy=0,rIn=100,rb=22,R0=122,Lmax=180,mobile=false,KR=0;
+let BM=null,BMOK=false;
+let luMode='area',open=['own','lu','clc','fo'],SRC_KT=$('src').textContent,centre=false,M=[],hovOTA=null,C={},NAT={};
+openK=open;
+
+/* ---------- values ---------- */
+/* shares are computed only over parcels that have data; no-data parcels are left out */
+function agg(id,list){
+  if(view==='mk')return MMETA?magg(id,list):{v:null};
+  const k=TH[id].cats.length,out=new Array(k).fill(0);
+  if(id==='fo'){let t=0,b=0,has=0;for(const f of list){if(!f.cl)continue;const fo=f.fo||[];const sf=fo.reduce((x,y)=>x+y,0),sc_=f.cl.reduce((x,y)=>x+y,0);b+=Math.max(sf,sc_);has++;
+      for(let i=0;i<k;i++){out[i]+=fo[i]||0;t+=fo[i]||0;}}
+    return {v:b>0?out.map(x=>100*x/b):null,km:out,tot:t,cov:b>0?100*t/b:0};}
+  if(id==='clc'){let t=0;for(const f of list){if(!f.cl)continue;for(let i=0;i<k;i++){out[i]+=f.cl[i];t+=f.cl[i];}}
+    return {v:t>0?out.map(x=>100*x/t):null,km:out,tot:t};}
+  if(id==='own'){let kn=0,n=0;for(const f of list){const c=[f.s,f.v-f.b,f.h-f.b,f.b];n+=f.n;kn+=f.n-f.u;for(let i=0;i<k;i++)out[i]+=c[i];}
+    return {v:kn>0?out.map(x=>100*x/kn):null,cnt:out,cov:n>0?100*kn/n:0};}
+  let w=0,wall=0;
+  for(const f of list){const a=luMode==='area'?f.pa:f.pn,base=luMode==='area'?(f.a||0):f.n;wall+=base;if(!a)continue;
+    const kw=base*(100-a[7])/100;if(kw<=0)continue;w+=kw;for(let i=0;i<k;i++)out[i]+=base*a[i]/100;}
+  return {v:w>0?out.map(x=>100*x/w):null,cov:wall>0?100*w/wall:0};
+}
+const nat=id=>{const k=view+id+(id==='lu'?luMode:'')+(view==='mk'&&id!=='yr'&&id!=='pyr'?yr:'');const L=U();if(!L.length)return agg(id,[]);if(!NAT[k])NAT[k]=agg(id,L);return NAT[k];};
+/* national reference drawn on the chart: for yearly counts, the national profile scaled to the lens total */
+function refN(id,A){const N=nat(id);if(!N.v)return null;if(id!=='yr')return N.v;if(!A||!A.tot)return null;return N.v.map(x=>x*A.tot/N.tot);}
+function niceMax(v,cap=100){if(!(v>0))return 1;const p=10**Math.floor(Math.log10(v)),r=v/p;const s=[1,1.5,2,2.5,3,4,5,6,8,10].find(x=>x>=r-1e-9);return Math.min(cap,s*p);}
+const otaName=f=>f.on?`${f.on}`:`ΟΤΑ ${f.c}`;
+
+/* ---------- data ---------- */
+async function getJSON(url,onp){
+  const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);
+  const rd=r.body.getReader();let n=0;const parts=[];
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;onp(n);}
+  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+}
+function decode(g,withV){
+  const path=new Path2D(),vs=[];let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const poly of g||[])for(const ring of poly){
+    let lx=0,ly=0;
+    for(let i=0;i<ring.length;i+=2){lx+=ring[i];ly+=ring[i+1];const [px,py]=proj([lx/1e4,ly/1e4]);
+      if(i===0)path.moveTo(px,py);else path.lineTo(px,py);if(withV)vs.push(px,py);
+      if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py;}
+    path.closePath();
+  }
+  return {path,vs:new Float32Array(vs),bb:[x0,y0,x1,y1]};
+}
+function build(stats,shapes,des){
+  const sh=new Map(shapes.map(s=>[s.c,s.g]));
+  F=stats.map(s=>{const d=decode(sh.get(s.c),true),[ox,oy]=proj([s.x,s.y]);return {...s,...d,ox,oy};});
+  D=des.map(d=>({n:d.n,...decode(d.g,true)}));
+}
+
+/* ---------- colours & layout ---------- */
+function readColors(){
+  const p=document.createElement('i');document.body.appendChild(p);
+  const c=v=>{p.style.color=`var(${v})`;return getComputedStyle(p).color};
+  for(const v of ['sea','land','line','landin','linein','ink','mute','rule','deline','paper','price','hl','hld'])C[v]=c('--'+v);p.remove();
+}
+function layout(){
+  dpr=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;mobile=W<600;
+  canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
+  rIn=Math.max(62,Math.min(128,Math.min(W,H)*0.13));rb=Math.max(20,rIn*0.23);R0=rIn+rb;
+  const kr=mobile?0:($('key').getBoundingClientRect().right||344),A=W-kr-10;
+  cx=mobile?W/2:Math.max(W/2,kr+A/2);cx=Math.min(cx,W-R0-20);
+  cy=mobile?H*0.62:H*0.58;
+  Lmax=Math.max(60,Math.min(cy-R0-30,mobile?120:H>950?240:200,mobile?W/2-R0-10:A/2-R0-30));
+  if(mobile&&open.length>1)open.splice(0,open.length-1);
+  KR=kr;$('src').style.left=mobile?'12px':(kr+16)+'px';
+}
+
+/* ---------- lens membership ---------- */
+function pickBase(list,bx,by){
+  for(const f of list){const b=f.bb;if(bx<b[0]||bx>b[2]||by<b[1]||by>b[3])continue;if(hit.isPointInPath(f.path,bx,by))return f;}
+  return null;
+}
+function members(){
+  const L=U();if(!L.length)return [];
+  const [bx,by]=T.invert([cx,cy]),r=rIn/T.k,r2=r*r;
+  if(centre){const f=pickBase(L,bx,by);return f?[f]:[];}
+  const out=[];
+  for(const f of L){
+    const b=f.bb;if(b[2]<bx-r||b[0]>bx+r||b[3]<by-r||b[1]>by+r)continue;
+    let inn=false;const dx=f.ox-bx,dy=f.oy-by;
+    if(dx*dx+dy*dy<=r2)inn=true;
+    else{const v=f.vs;for(let i=0;i<v.length;i+=2){const ex=v[i]-bx,ey=v[i+1]-by;if(ex*ex+ey*ey<=r2){inn=true;break;}}
+      if(!inn&&hit.isPointInPath(f.path,bx,by))inn=true;}
+    if(inn)out.push(f);
+  }
+  return out;
+}
+
+/* ---------- map canvas ---------- */
+function drawMap(){
+  ctx.setTransform(1,0,0,1,0,0);
+  if(BMOK)ctx.clearRect(0,0,canvas.width,canvas.height);else{ctx.fillStyle=C.sea;ctx.fillRect(0,0,canvas.width,canvas.height);}
+  if(!F.length)return;
+  const [ax,ay]=T.invert([0,0]),[bx2,by2]=T.invert([W,H]);
+  const vis=l=>l.filter(f=>{const b=f.bb;return !(b[2]<ax||b[0]>bx2||b[3]<ay||b[1]>by2);});
+  const VF=vis(F),VD=vis(D),VM=view==='mk'&&MMETA?vis(FM):[],CH=VM.length?choro():null;
+  const pass=(inside)=>{
+    ctx.setTransform(dpr*T.k,0,0,dpr*T.k,dpr*T.x,dpr*T.y);ctx.lineJoin='round';
+    // with a basemap underneath: no land fill outside the lens, a light veil inside it
+    if(!BMOK||inside){ctx.globalAlpha=BMOK?.35:1;ctx.fillStyle=inside?C.landin:C.land;for(const d of VD)ctx.fill(d.path);for(const f of VF)ctx.fill(f.path);ctx.globalAlpha=1;}
+    if(CH){ctx.globalAlpha=inside?1:.72;for(const f of VM){const v=CH.get(f);if(v==null)continue;ctx.fillStyle=chCol(v);ctx.fill(f.path);}ctx.globalAlpha=1;}
+    const cf=centre?M[0]:null;ctx.fillStyle=C.hl;
+    if(cf){ctx.globalAlpha=inside?.62:.5;ctx.fill(cf.path);}
+    if(hovOTA&&hovOTA!==cf){ctx.globalAlpha=inside?.38:.32;ctx.fill(hovOTA.path);}
+    ctx.globalAlpha=1;
+    ctx.lineWidth=(inside?0.6:0.45)/T.k;ctx.strokeStyle=inside?C.mute:C.line;for(const f of VF)ctx.stroke(f.path);
+    ctx.lineWidth=(inside?1.4:0.9)/T.k;ctx.strokeStyle=inside?C.linein:C.deline;for(const d of VD)ctx.stroke(d.path);
+  };
+  pass(false);
+  ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.beginPath();ctx.arc(cx,cy,rIn,0,Math.PI*2);ctx.clip();
+  if(!BMOK){ctx.fillStyle=C.sea;ctx.fillRect(cx-rIn,cy-rIn,2*rIn,2*rIn);}pass(true);ctx.restore();
+  {const cf=centre?M[0]:null;ctx.setTransform(dpr*T.k,0,0,dpr*T.k,dpr*T.x,dpr*T.y);ctx.strokeStyle=C.hld;
+    if(cf){ctx.lineWidth=2.4/T.k;ctx.stroke(cf.path);}
+    if(hovOTA&&hovOTA!==cf){ctx.lineWidth=2/T.k;ctx.stroke(hovOTA.path);}}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const c of CIT){const [sx,sy]=T.apply([c.x,c.y]);if(sx<0||sx>W||sy<0||sy>H)continue;
+    const d=Math.hypot(sx-cx,sy-cy);if(d>rIn-6&&d<R0+6)continue;
+    const inside=d<rIn;if(!inside&&(BMOK||T.k<0.9&&c.n.length>9))continue;
+    ctx.font=inside?'bold 13px Arial,Helvetica,sans-serif':'12px Arial,Helvetica,sans-serif';
+    ctx.lineWidth=3.5;ctx.lineJoin='round';ctx.strokeStyle=inside?C.landin:C.land;ctx.strokeText(c.n,sx,sy);
+    ctx.fillStyle=inside?C.ink:C.mute;ctx.fillText(c.n,sx,sy);}
+}
+
+/* ---------- overlay ---------- */
+const rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI;
+const P=(r,a)=>`${(cx+r*Math.cos(a)).toFixed(1)},${(cy+r*Math.sin(a)).toFixed(1)}`;
+function arcPath(r1,r2,a0,a1){const lg=(a1-a0)>Math.PI?1:0;return `M${P(r1,a0)}L${P(r2,a0)}A${r2},${r2} 0 ${lg} 1 ${P(r2,a1)}L${P(r1,a1)}A${r1},${r1} 0 ${lg} 0 ${P(r1,a0)}Z`;}
+function circArc(r,a0,a1){const lg=(a1-a0)>Math.PI?1:0;return `M${P(r,a0)}A${r},${r} 0 ${lg} 1 ${P(r,a1)}`;}
+
+function flagList(){
+  if(view==='mk')return [{id:'centre',util:1,label:centre?'ΜΟΝΟ ΤΟ ΚΕΝΤΡΟ':'ΟΛΟΙ ΣΤΟΝ ΦΑΚΟ'},{id:'year',util:1,label:'ΕΤΟΣ: '+(yr==null?'ΟΛΑ':YRS[yr])},
+    ...Object.entries(TM).map(([id,t])=>({id,label:t.flag,col:t.col}))];
+  return [{id:'centre',util:1,label:centre?'ΜΟΝΟ ΤΟ ΚΕΝΤΡΟ':'ΟΛΟΙ ΣΤΟΝ ΦΑΚΟ'},
+    {id:'mode',util:1,label:luMode==='area'?'ΧΡΗΣΕΙΣ: % ΕΜΒΑΔΟΥ':'ΧΡΗΣΕΙΣ: % ΓΕΩΤΕΜ.'},
+    {id:'own',label:TH.own.flag,col:TH.own.col},{id:'lu',label:TH.lu.flag,col:TH.lu.col},{id:'clc',label:TH.clc.flag,col:TH.clc.col},{id:'fo',label:TH.fo.flag,col:TH.fo.col}];
+}
+const flagEls=new Map();
+function ensureFlags(){
+  if(!ov.querySelector('#flags'))ov.insertAdjacentHTML('beforeend','<g id="charts"></g><g id="ringg"></g><g id="flags"></g>');
+  const g=ov.querySelector('#flags'),want=flagList();
+  for(const f of want){
+    if(flagEls.has(f.id))continue;
+    const el=document.createElementNS('http://www.w3.org/2000/svg','g');
+    el.setAttribute('class','flag');el.setAttribute('tabindex','0');el.setAttribute('role','button');
+    el.innerHTML='<path/><text/>';
+    el.addEventListener('click',e=>{e.stopPropagation();flagClick(f.id);});
+    el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flagClick(f.id);}});
+    g.appendChild(el);flagEls.set(f.id,el);
+  }
+  return want;
+}
+function flagClick(id){
+  if(id==='centre')centre=!centre;
+  else if(id==='mode')luMode=luMode==='area'?'cnt':'area';
+  else if(id==='year')yr=yr==null?YRS.length-1:yr===0?null:yr-1;
+  else{const i=open.indexOf(id);if(i>=0)open.splice(i,1);else{if(mobile)open.length=0;open.push(id);}}
+  update();
+}
+function sectors(){
+  // The open charts share an arc above the lens. The arc widens when fewer charts are open: it may reach down the sides,
+  // as far as the fan of closed flags below allows, and each chart gets up to MAXDEG degrees per bar; when that does not
+  // fit, the arc is shared in proportion to the number of bars (+ room for the flag).
+  const n=open.length,S={};if(!n)return S;
+  const gap=5,MAXDEG=mobile?18:16,fwd=(mobile?26:32)/R0*180/Math.PI;
+  const nc=ensureFlags().length-n,step=Math.max(mobile?11:9.5,fwd+4/R0*180/Math.PI),fanHalf=(Math.max(nc,1)-1)/2*step+fwd/2+8;
+  let a0=mobile?-150:-200,a1=mobile?-30:20;
+  a0=Math.max(a0,92+fanHalf-360);a1=Math.min(a1,92-fanHalf);
+  const wt=open.map(id=>Math.max(TT()[id].cats.length,6)+2.5),tw=wt.reduce((x,y)=>x+y,0);
+  const avail=a1-a0-gap*(n-1),want=open.map(id=>TT()[id].cats.length*MAXDEG+fwd+4),tWant=want.reduce((x,y)=>x+y,0);
+  const ws=tWant<=avail?want:wt.map(w=>avail*w/tw),total=ws.reduce((x,y)=>x+y,0)+gap*(n-1);
+  // centre the group on the top of the lens, kept inside [a0,a1]
+  let s0=Math.min(Math.max(-90-total/2,a0),a1-total);
+  open.forEach((id,i)=>{S[id]=[s0,s0+ws[i]];s0+=ws[i]+gap;});return S;
+}
+/* label widths, to fit the charts inside the window */
+const mctx=document.createElement('canvas').getContext('2d'),MW=new Map();
+function tw(t,w){const k=w+'|'+t;let v=MW.get(k);if(v==null){mctx.font=`${w} 11px Arial,Helvetica,sans-serif`;v=mctx.measureText(t).width;if(MW.size>5000)MW.clear();MW.set(k,v);}return v;}
+/* distance from the lens centre to the edge of the free area, along angle a */
+function rayLen(a){const dx=Math.cos(a),dy=Math.sin(a),x0=mobile?6:KR+10,x1=W-6,y0=6,y1=H-34;let t=1e9;
+  if(dx>1e-6)t=Math.min(t,(x1-cx)/dx);else if(dx<-1e-6)t=Math.min(t,(x0-cx)/dx);
+  if(dy<-1e-6)t=Math.min(t,(y0-cy)/dy);else if(dy>1e-6)t=Math.min(t,(y1-cy)/dy);return t;}
+function renderOverlay(){
+  const want=ensureFlags(),S=sectors(),fw=mobile?26:32,fsz=mobile?11.5:13.5;
+  // fan of closed flags: spacing follows the flag width so that wider ribbons do not overlap
+  const closed=want.filter(f=>!S[f.id]),step=Math.max(mobile?11:9.5,(fw+4)/R0*180/Math.PI),mid=92;
+  closed.forEach((f,i)=>{f.ang=mid+(closed.length-1)/2*step-i*step;});
+  for(const f of want){
+    const el=flagEls.get(f.id),isOpen=!!S[f.id],ang=isOpen?S[f.id][0]:f.ang,label=f.label;
+    const len=Math.max(f.util?110:140,(tw(label,700)*1.04+label.length*0.45)*fsz/11+38),flip=Math.cos(rad(ang))<-0.01;
+    el.style.transformOrigin=`${cx}px ${cy}px`;el.style.transform=`rotate(${ang}deg)`;
+    const x0=cx+R0-3,y=cy,pa=el.querySelector('path'),tx=el.querySelector('text');
+    pa.setAttribute('d',`M${x0},${y-fw/2}H${x0+len}l-11,${fw/2}l11,${fw/2}H${x0}Z`);
+    pa.setAttribute('fill',f.util?'#e8e1d1':f.col);pa.setAttribute('stroke',f.util?'#cbbfa6':'rgb(255 255 255/.35)');
+    tx.textContent=label;tx.setAttribute('fill',f.util?'#3f3a30':'#fff');
+    const tX=flip?x0+len-18:x0+13;tx.setAttribute('x',tX);tx.setAttribute('y',y+0.5);tx.setAttribute('dominant-baseline','central');tx.setAttribute('text-anchor','start');
+    tx.setAttribute('transform',flip?`rotate(180 ${tX} ${y})`:'');
+    el.setAttribute('aria-label',f.util?label+' (εναλλαγή)':(isOpen?'Κλείσιμο: ':'Άνοιγμα: ')+label);
+    if(!f.util)el.setAttribute('aria-pressed',String(isOpen));
+  }
+  // ring: a graduated loupe, lettering in the band
+  const rm=(rIn+R0)/2,fs=Math.max(12,rb*0.58),km=rIn/T.k/pxkmAt(proj.invert(T.invert([cx,cy]))[1]);
+  let topTxt=centre?(M[0]?otaName(M[0]):'κανένας ΟΤΑ στο κέντρο'):fmt.format(M.length)+' ΟΤΑ';
+  if(view==='mk')topTxt+=', '+yrLabel();
+  const botTxt=view==='kt'?'% στον φακό':(MMETA?fmt.format(d3.sum(M,f=>{const m=f.m;if(!m)return 0;let t=0;m.forEach((r,y)=>{if(r&&(yr==null||y===yr))for(const x of r.k)t+=x;});return t;}))+' μεταβιβάσεις':'φόρτωση…');
+  let tk='';for(let d=0;d<360;d+=5){const a=rad(d),L=d%30===0?5:d%15===0?3.5:2;tk+=`M${P(R0-0.6,a)}L${P(R0-0.6-L,a)}M${P(rIn+0.6,a)}L${P(rIn+0.6+(d%30===0?3:0),a)}`;}
+  ov.querySelector('#ringg').innerHTML=`<defs><filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="1.5" stdDeviation="3" flood-color="#1e2933" flood-opacity=".30"/></filter>
+    <path id="rtop" d="M${cx-rm},${cy}A${rm},${rm} 0 0 1 ${cx+rm},${cy}"/><path id="rbot" d="M${cx-rm},${cy}A${rm},${rm} 0 0 0 ${cx+rm},${cy}"/>
+    <path id="rin" d="M${cx-rIn+10},${cy}A${rIn-10},${rIn-10} 0 0 0 ${cx+rIn-10},${cy}"/></defs>
+    <circle cx="${cx}" cy="${cy}" r="${rm}" fill="none" style="stroke:${centre?'var(--hl)':'var(--ring)'}" stroke-width="${rb}" filter="url(#sh)"/>
+    <path d="${tk}" fill="none" stroke="#1e2933" stroke-opacity=".5" stroke-width=".9"/>
+    <circle cx="${cx}" cy="${cy}" r="${rIn}" fill="none" stroke="#1e2933" stroke-width="1.3"/>
+    <circle cx="${cx}" cy="${cy}" r="${R0}" fill="none" stroke="#1e2933" stroke-width="1.3"/>
+    <text class="rt" font-size="${fs}" font-weight="700" dy="${fs*0.34}"><textPath href="#rtop" startOffset="50%" text-anchor="middle">${esc(topTxt)}</textPath></text>
+    <text class="rt" font-size="${fs*0.92}" font-weight="700" dy="${fs*0.34}"><textPath href="#rbot" startOffset="50%" text-anchor="middle">${esc(botTxt)}</textPath></text>
+    <text class="rt" font-size="${Math.max(11,fs*0.8)}" font-style="italic" font-weight="500" style="paint-order:stroke;stroke:var(--landin);stroke-width:3.5px;stroke-linejoin:round"><textPath href="#rin" startOffset="50%" text-anchor="middle">ακτίνα ${km<10?f1.format(km):fmt.format(Math.round(km))} km</textPath></text>`;
+  // radial charts: one bar per category; readings sit on a common circle just outside the scale
+  const r1=R0+3,gapR=7,plan=[],minL=mobile?34:52;
+  for(const id of open){
+    const t=TT()[id];if(!S[id])continue;const [s0,s1]=S[id],a0=rad(s0)+(fw+8)/R0,a1=rad(s1)-0.01,K=t.cats.length,u=t.unit||'%';
+    if(a1<=a0)continue;
+    const AG=agg(id,M),A=AG.v,span=(a1-a0)/K;
+    let Lfit=Lmax;
+    const lsz=mobile?11.5/11:13/11,labs=t.cats.map((c,k)=>{const m=a0+(k+.5)*span,v=A&&A[k]!=null?fv(u,A[k]):'—',w=(tw(v,600)+tw(c.sh,400))*lsz+4;
+      Lfit=Math.min(Lfit,rayLen(m)-r1-gapR-w);return {m,flip:Math.cos(m)<0,v,w};});
+    const L=Math.max(minL,Lfit);let rL=r1+L+gapR;
+    const need=(mobile?13:15)/span;if(need>rL)rL=Math.max(rL,Math.min(need,...labs.map(q=>rayLen(q.m)-q.w)));
+    plan.push({id,t,a0,a1,K,u,AG,A,span,labs,L,rL});
+  }
+  let h='';
+  for(const {id,t,a0,a1,u,AG,A,span,labs,L,rL} of plan){
+    const A2=AG.v2,K=t.cats.length,N=(view==='mk'?refN(id,AG):nat(id).v)||new Array(K).fill(null);
+    const mx=niceMax(Math.max(0,...(A||[]).map(x=>x||0),...N.map(x=>x||0)),u==='%'?100:1e12),sc=v=>L*(v||0)/mx;
+    h+=`<path d="${circArc(r1+L*0.5,a0,a1)}" fill="none" stroke="${C.mute}" stroke-opacity=".3" stroke-width="1"/>`;
+    h+=`<path d="${circArc(r1+L,a0,a1)}" fill="none" stroke="${C.mute}" stroke-width="1" stroke-dasharray="1 3"/>`;
+    const ga=a1+rad(2.3),gf=Math.cos(ga)<0,[gx,gy]=P(r1+L,ga).split(',').map(Number);
+    h+=`<text class="sc halo" x="${gx}" y="${gy}" dominant-baseline="central" text-anchor="${gf?'start':'end'}" transform="rotate(${deg(ga)+(gf?180:0)} ${gx} ${gy})">${u==='%'?fmt.format(mx)+'%':u==='€'?fmt.format(mx)+' €/m²':fmt.format(mx)}</text>`;
+    t.cats.forEach((c,k)=>{
+      const b0=a0+k*span+span*0.1,b1=a0+(k+1)*span-span*0.1,has=A&&A[k]!=null,l=has?sc(A[k]):0,{m,flip,v}=labs[k];
+      const isY=view==='mk'&&(id==='yr'||id==='pyr'),selY=isY&&yr===k,top=Math.max(has?l:0,N[k]!=null?sc(N[k]):0);
+      // leader from the bar to its label, in the category's colour so that each label reads with its bar
+      if(top<rL-r1-gapR-6)h+=`<path d="M${P(r1+top+4,m)}L${P(rL-4,m)}" stroke="${c.col}" stroke-opacity=".6" stroke-width="1.3" stroke-linecap="round" pointer-events="none"/>`;
+      if(has){h+=`<path class="bar" data-t="${id}" data-k="${k}" d="${arcPath(r1,r1+Math.max(l,1.5),b0,b1)}" fill="${c.col}"${isY?` style="cursor:pointer" opacity="${yr==null||selY?1:.5}"`:''}${selY?` stroke="${C.ink}" stroke-width="2"`:''}/>`;
+        if(A2&&A2[k]>0)h+=`<path d="${arcPath(r1+Math.max(l-sc(A2[k]),0),r1+Math.max(l,1.5),b0,b1)}" fill="#fff" fill-opacity=".55" pointer-events="none"/>`;}
+      if(N[k]!=null)h+=`<path d="${circArc(r1+sc(N[k]),b0-span*0.07,b1+span*0.07)}" fill="none" stroke="${C.ink}" stroke-width="2.2" stroke-linecap="butt" pointer-events="none"/>`;
+      const [lx,ly]=P(rL,m).split(',').map(Number),sv=`<tspan class="v">${esc(v)}</tspan>`;
+      h+=`<text class="lbl halo" x="${lx}" y="${ly}" dominant-baseline="central" text-anchor="${flip?'end':'start'}" transform="rotate(${deg(m)+(flip?180:0)} ${lx} ${ly})">${flip?`<tspan class="n">${esc(c.sh)}</tspan><tspan class="v" dx="4">${esc(v)}</tspan>`:`${sv}<tspan class="n" dx="4">${esc(c.sh)}</tspan>`}</text>`;
+    });
+    if(!A){const am=(a0+a1)/2,[ex,ey]=P(r1+L*0.5,am).split(',').map(Number);
+      h+=`<text class="halo" x="${ex}" y="${ey}" text-anchor="middle" dominant-baseline="central" style="font:italic 13px var(--serif);fill:var(--mute)">χωρίς δεδομένα</text>`;}
+  }
+  ov.querySelector('#charts').innerHTML=h;
+}
+
+/* ---------- key card ---------- */
+function sparkSvg(id){
+  const A=agg(id,M),N=nat(id),w=300,hh=40,K=YRS.length,col=TM[id].cats[0].col;
+  if(!A.v)return '<div class="kcov">χωρίς δεδομένα στον φακό</div>';
+  const nv=id==='yr'?refN(id,A):N.v,all=[...A.v,...(nv||[])].filter(x=>x!=null),mx=Math.max(...all)*1.08||1;
+  const X=i=>6+i*(w-12)/(K-1),Y=v=>hh-6-(hh-12)*v/mx;
+  const line=(arr,st)=>{let d='';arr.forEach((v,i)=>{if(v==null)return;d+=(d&&arr[i-1]!=null?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1);});return `<path d="${d}" fill="none" vector-effect="non-scaling-stroke" ${st}/>`;};
+  const pts=A.v.map((v,i)=>v==null?'':`<circle cx="${X(i)}" cy="${Y(v)}" r="${i===yr?3.4:2}" fill="${i===yr?C.ink:col}"${i===yr?` stroke="${C.paper}" stroke-width="1.5"`:''}/>`).join('');
+  const lab=`<text x="${X(0)}" y="${hh+3}" font-size="9.5" fill="${C.mute}" style="font-family:var(--cond)">2017</text><text x="${X(K-1)}" y="${hh+3}" font-size="9.5" fill="${C.mute}" text-anchor="end" style="font-family:var(--cond)">2026*</text>`;
+  return `<div class="spark"><svg viewBox="0 -2 ${w} ${hh+6}" preserveAspectRatio="none" role="img" aria-label="${esc(TM[id].title)}: φακός και Ελλάδα, 2017–2026">${nv?line(nv,`stroke="${C.ink}" stroke-width="1.2" stroke-dasharray="3 3"`):''}${line(A.v,`stroke="${col}" stroke-width="2"`)}${pts}${lab}</svg></div>`;
+}
+/* one theme section: header button (marker in the flag's colour, filled when its chart is open), coverage line, rows */
+function secHTML(id,t,sub,rows,heads=['φακός','Ελλάδα']){
+  const isO=open.includes(id);
+  return `<div class="sec${isO?'':' off'}"><button class="ksec" type="button" data-id="${id}" aria-pressed="${isO}" style="--c:${t.col}" aria-label="${isO?'Κλείσιμο':'Άνοιγμα'} διαγράμματος: ${esc(t.title)}"><i class="mk" aria-hidden="true"></i><span class="kt">${esc(t.title)}</span><small>${heads[0]}</small><small>${heads[1]}</small></button>${sub?`<div class="kcov">${esc(sub)}</div>`:''}${rows}</div>`;
+}
+const rowHTML=(c,lv,nv,tt)=>`<div class="krow" title="${esc(tt||c.name)}"><i style="background:${c.col}"></i><span class="nm">${esc(c.sh)}</span><span class="lv">${esc(lv)}</span><span class="g">${esc(nv)}</span></div>`;
+/* how to read the marks: bar, Greece tick, boundaries */
+function marksHTML(mk){
+  const sw='style="stroke:var(--ink)"';
+  return `<div class="mleg" aria-label="Υπόμνημα συμβόλων">
+    <span><svg viewBox="0 0 24 10" aria-hidden="true"><rect x="0" y="2" width="17" height="6" rx="1" fill="#8a96a1"/>${mk?'<rect x="11" y="2" width="6" height="6" fill="#fff" fill-opacity=".55"/>':''}</svg>${mk?'ράβδος: φακός, ανοιχτό άκρο εκτός ΑΠΑΑ':'ράβδος: φακός'}</span>
+    <span><svg viewBox="0 0 24 10" aria-hidden="true"><line x1="12" y1="0" x2="12" y2="10" ${sw} stroke-width="2.2"/></svg>Ελλάδα</span>
+    <span><svg viewBox="0 0 24 10" aria-hidden="true"><line x1="0" y1="5" x2="24" y2="5" style="stroke:var(--deline)" stroke-width="1.5"/></svg>Δημοτική Ενότητα 2021</span>
+    <span><svg viewBox="0 0 24 10" aria-hidden="true"><line x1="0" y1="5" x2="24" y2="5" style="stroke:var(--deline)" stroke-opacity=".55" stroke-width=".8"/></svg>ΟΤΑ κτηματολογίου</span>
+  </div>`;
+}
+/* stepped legend of the map colours, with where the lens and Greece fall */
+function clegHTML(hm,hN){
+  const e=[300,...CHB,5000],pos=v=>{if(v==null)return null;const i=d3.bisectRight(CHB,v),fr=Math.max(0,Math.min(1,(v-e[i])/(e[i+1]-e[i])));return (i+fr)/CHC.length*100;};
+  const pl=pos(hm),pg=pos(hN);
+  return `<div class="cleg"><div class="ct">Χρώμα ΟΤΑ: διάμεσο €/m² κατοικίας, <b>${esc(yrLabel())}</b></div>
+    <div class="cramp"><div class="cbar" role="img" aria-label="Κλίμακα €/m²: ${CHB.map(b=>fmt.format(b)).join(', ')}">${CHC.map(c=>`<i style="background:${c}"></i>`).join('')}${pl!=null?`<span class="cmark" style="left:${pl}%"></span>`:''}${pg!=null?`<span class="cmark gr" style="left:${pg}%"></span>`:''}</div><span class="cnd" title="χωρίς τιμή"></span></div>
+    <div class="cticks">${CHB.map((b,i)=>`<span style="left:${(i+1)/CHC.length*100}%">${fmt.format(b)}</span>`).join('')}</div>
+    <div class="ckey"><span><em class="a"></em>φακός ${esc(fv('€',hm))}</span><span><em class="b"></em>Ελλάδα ${esc(fv('€',hN))}</span><span><i class="cnd" style="width:14px;height:9px"></i>λιγότερες από ${MINN} εγγραφές</span></div></div>`;
+}
+let srT=0,srLast='';
+function srSay(t){if(t===srLast)return;srLast=t;clearTimeout(srT);srT=setTimeout(()=>{$('srsum').textContent=t;},700);}
+function renderKeyMk(){
+  const yrs=`<div class="yrs" role="group" aria-label="Έτος">${['Όλα',...YRS].map((y,i)=>{const v=i===0?null:i-1;return `<button type="button" data-y="${v==null?'':v}" aria-pressed="${yr===v}">${y}${y===2026?'*':''}</button>`;}).join('')}</div>`;
+  if(!MMETA){$('kbody').innerHTML=yrs+'<div class="kcov">Φόρτωση μητρώου…</div>';return;}
+  const C1=agg('cat',M),hm=hmed(hsum(M,[0,1],yr)),hN=hmed(hsum(FM,[0,1],yr));
+  const tin=C1.tot?C1.tot-d3.sum(C1.out):0,tout=C1.tot?d3.sum(C1.out):0;
+  const rows=[];
+  if(centre&&M[0]){const f=M[0];rows.push(['ΟΤΑ',f.de?f.on+' (ΔΕ)':(f.on||'—')],['Νομός',f.nn||'—']);}
+  rows.push(['Μεταβιβάσεις '+yrLabel(),fmt.format(C1.tot||0)],['εντός / εκτός ΑΠΑΑ',fmt.format(tin)+' / '+fmt.format(tout)],['€/m² κατοικίας, φακός',fv('€',hm)],['€/m² κατοικίας, Ελλάδα',fv('€',hN)]);
+  const sec=id=>{const t=TM[id],A=agg(id,M),N=nat(id).v||[],u=t.unit;
+    const sub=id==='pcat'?'διάμεσο €/m², πλήρης κυριότητα 100%':'% των μεταβιβάσεων '+yrLabel();
+    return secHTML(id,t,sub,t.cats.map((c,k)=>rowHTML(c,A.v?fv(u,A.v[k]):'—',N.length?fv(u,N[k]):'—',c.name+(A.cnt?', '+fmt.format(A.cnt[k])+(id==='pcat'?' με τιμή':' εγγραφές'):''))).join(''));};
+  const spk=id=>secHTML(id,TM[id],'',`<div class="kcov lk"><span><svg viewBox="0 0 18 6" aria-hidden="true"><line x1="0" y1="3" x2="18" y2="3" stroke="${TM[id].cats[0].col}" stroke-width="2"/></svg>φακός</span><span><svg viewBox="0 0 18 6" aria-hidden="true"><line x1="0" y1="3" x2="18" y2="3" style="stroke:var(--ink)" stroke-width="1.3" stroke-dasharray="3 3"/></svg>Ελλάδα</span></div>`+sparkSvg(id),['','']);
+  $('kbody').innerHTML=yrs+`<div class="tot">${rows.map(([k,v])=>`<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}</div>`+clegHTML(hm,hN)+
+    `<div class="kcols"><div>${spk('yr')}${spk('pyr')}${sec('cat')}</div><div>${sec('zone')}${sec('pcat')}</div></div>`+marksHTML(true)+`<div class="knote">*Το 2026 έως 2 Δεκεμβρίου.</div>`;
+  srSay(`Φακός: ${fmt.format(M.length)} ΟΤΑ, ${fmt.format(C1.tot||0)} μεταβιβάσεις ${yrLabel()}, διάμεσο €/m² κατοικίας ${fv('€',hm)}, Ελλάδα ${fv('€',hN)}.`);
+}
+function renderKey(){
+  if(view==='mk')return renderKeyMk();
+  const sec=id=>{const t=TH[id],A=agg(id,M),N=nat(id).v||[];
+    const sub=id==='clc'||id==='fo'?'% εμβαδού':id==='lu'?(luMode==='area'?'% εμβαδού':'% γεωτεμαχίων'):'% γεωτεμαχίων';
+    const cov=!M.length?'':!A.v?'χωρίς δεδομένα στον φακό':id==='clc'?`${fmt.format(Math.round(A.tot))} km²`:id==='fo'?`στον δασικό χάρτη ${fp(A.cov)}, ${fmt.format(Math.round(A.tot))} km²`:`με στοιχεία ${fp(A.cov)}`;
+    return secHTML(id,t,sub+(cov?', '+cov:''),t.cats.map((c,k)=>rowHTML(c,A.v?fp(A.v[k]):'—',N.length?fp(N[k]):'—')).join(''));};
+  const n=d3.sum(M,f=>f.n),a=d3.sum(M,f=>f.a||0),nh=d3.sum(M,f=>f.sh),nv=d3.sum(M,f=>f.sv);
+  const rows=[];
+  if(centre&&M[0]){const f=M[0];rows.push(['ΟΤΑ',f.on||'—'],['Νομός',f.nn||'—'],['Δημοτική Ενότητα',f.d||'—'],['Κωδικός, φάση',`${f.c}, ${f.p.split('+').map(p=>PH[p]||p).join(', ')}`]);}
+  rows.push(['Γεωτεμάχια',fmt.format(n)],['Εμβαδόν',fmt.format(Math.round(a))+' km²'],['Οριζόντιες',fmt.format(nh)],['Κάθετες',fmt.format(nv)]);
+  $('kbody').innerHTML=`<div class="tot${centre?'':' t2'}">${rows.map(([k,v])=>`<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}</div>`+
+    `<div class="kcols"><div>${sec('own')}${sec('lu')}${sec('fo')}</div><div>${sec('clc')}</div></div>`+marksHTML(false);
+  srSay(`Φακός: ${fmt.format(M.length)} ΟΤΑ, ${fmt.format(n)} γεωτεμάχια, ${fmt.format(Math.round(a))} km², ${fmt.format(nh)} οριζόντιες, ${fmt.format(nv)} κάθετες.`);
+}
+$('kbody').addEventListener('click',e=>{const b=e.target.closest('.ksec');if(b)return flagClick(b.dataset.id);
+  const y=e.target.closest('.yrs button');if(y){yr=y.dataset.y===''?null:+y.dataset.y;update();}});
+
+/* ---------- update loop ---------- */
+let raf=0;
+function update(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;M=members();syncBM();drawMap();renderOverlay();renderKey();syncGoto();});}
+
+/* ---------- go to a Περιφερειακή Ενότητα and ΟΤΑ (names from NOMOS_OTA_LUT, already in the stats) ---------- */
+const selN=$('selN'),selO=$('selO');let BYN=new Map();
+function fillO(n){
+  const L=BYN.get(n)||[];
+  selO.innerHTML=`<option value="">${n?`Επιλέξτε ΟΤΑ (${fmt.format(L.length)})`:'Επιλέξτε πρώτα Π.Ε.'}</option>`+L.map(f=>`<option value="${esc(f.c)}">${esc(f.on||f.c)}</option>`).join('');
+  selO.disabled=!n;
+}
+function initGoto(){
+  BYN=new Map();for(const f of F){if(!f.nn)continue;if(!BYN.has(f.nn))BYN.set(f.nn,[]);BYN.get(f.nn).push(f);}
+  for(const L of BYN.values())L.sort((a,b)=>(a.on||'').localeCompare(b.on||'','el'));
+  const noms=[...BYN.keys()].sort((a,b)=>a.localeCompare(b,'el'));
+  selN.innerHTML='<option value="">Επιλέξτε Π.Ε.</option>'+noms.map(n=>`<option>${esc(n)}</option>`).join('');selN.disabled=false;
+  selN.onchange=()=>{fillO(selN.value);const L=BYN.get(selN.value);if(L)flyTo(L.reduce((b,f)=>[Math.min(b[0],f.bb[0]),Math.min(b[1],f.bb[1]),Math.max(b[2],f.bb[2]),Math.max(b[3],f.bb[3])],[1e9,1e9,-1e9,-1e9]),null);};
+  selO.onchange=()=>{const f=F.find(u=>u.c===selO.value);if(f){centre=true;flyTo(f.bb,f);}};
+}
+/* a point that lies inside the ΟΤΑ, so that «μόνο το κέντρο» lands on it */
+function insidePt(f){
+  if(hit.isPointInPath(f.path,f.ox,f.oy))return [f.ox,f.oy];
+  const b=f.bb;for(let n=4;n<=32;n*=2)for(let i=1;i<n;i++)for(let j=1;j<n;j++){const x=b[0]+(b[2]-b[0])*i/n,y=b[1]+(b[3]-b[1])*j/n;if(hit.isPointInPath(f.path,x,y))return [x,y];}
+  return [f.ox,f.oy];
+}
+/* centre the lens on an area and zoom so that it fills the lens */
+function flyTo(bb,f){
+  const half=Math.hypot(bb[2]-bb[0],bb[3]-bb[1])/2,k=Math.max(0.4,Math.min(120,rIn*0.92/Math.max(half,1e-4)));
+  const [px,py]=f?insidePt(f):[(bb[0]+bb[2])/2,(bb[1]+bb[3])/2];
+  const nT=d3.zoomIdentity.translate(cx-px*k,cy-py*k).scale(k),sel=d3.select(canvas);
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)sel.call(zoom.transform,nT);else sel.transition().duration(800).ease(d3.easeCubicInOut).call(zoom.transform,nT);
+  update();
+}
+/* when panning with «μόνο το κέντρο», the pickers follow the ΟΤΑ under the centre */
+function syncGoto(){
+  const f=centre&&M[0]&&!M[0].de?M[0]:null;if(!f||!f.nn||selO.value===f.c)return;
+  if(selN.value!==f.nn){selN.value=f.nn;fillO(f.nn);}
+  selO.value=f.c;
+}
+
+/* ---------- interaction ---------- */
+$('vt-kt').onclick=()=>setView('kt');$('vt-mk').onclick=()=>setView('mk');
+const zoom=d3.zoom().scaleExtent([0.4,120]).on('zoom',e=>{T=e.transform;update();});
+const tip=$('tip');
+function place(e){tip.style.display='block';const x=Math.min(e.clientX+14,W-tip.offsetWidth-8),y=Math.max(8,e.clientY-tip.offsetHeight-10);tip.style.left=x+'px';tip.style.top=y+'px';}
+/* tooltip: title (with the category swatch), a sub line, then label/value rows */
+const tipHTML=(title,sub,rows,sw)=>`<div class="tt">${sw?`<i style="background:${sw}"></i>`:''}${esc(title)}</div>${sub?`<div class="ts">${esc(sub)}</div>`:''}${rows.length?`<dl>${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:''}`;
+ov.addEventListener('pointermove',e=>{
+  const b=e.target.closest&&e.target.closest('.bar');if(!b)return;
+  const id=b.dataset.t,k=+b.dataset.k;
+  if(view==='mk'){const t=TM[id],A=agg(id,M),N=refN(id,A);if(!A.v)return;const u=t.unit,rows=[['Φακός',fv(u,A.v[k])]];
+    if(id==='cat'||id==='zone')rows.push(['Εγγραφές',fmt.format(A.cnt[k])],['εκ των οποίων εκτός ΑΠΑΑ',fmt.format(A.out[k])]);
+    else if(id==='yr')rows.push(['εκ των οποίων εκτός ΑΠΑΑ',fmt.format(A.v2[k])]);
+    else rows.push(['Εγγραφές με τιμή',fmt.format(A.cnt[k])]);
+    rows.push([id==='yr'?'Πανελλαδική τάση':'Ελλάδα',fv(u,N?N[k]:null)]);
+    tip.innerHTML=tipHTML(t.cats[k].name,id==='yr'||id==='pyr'?t.title:t.title+', '+yrLabel(),rows,t.cats[k].col);place(e);return;}
+  const t=TH[id],A=agg(id,M),N=nat(id).v;if(!A.v)return;
+  const rows=[['Φακός',fp(A.v[k])]];
+  if(id==='own')rows.push(['Γεωτεμάχια',fmt.format(A.cnt[k])]);else if(id==='clc'||id==='fo')rows.push(['Έκταση',f1.format(A.km[k])+' km²']);
+  rows.push(['Ελλάδα',fp(N[k])]);
+  tip.innerHTML=tipHTML(t.cats[k].name,t.title,rows,t.cats[k].col);place(e);
+});
+ov.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.bar');if(!b||view!=='mk')return;const id=b.dataset.t;if(id==='yr'||id==='pyr'){const k=+b.dataset.k;yr=yr===k?null:k;update();}});
+ov.addEventListener('pointerout',e=>{if(e.target.closest&&e.target.closest('.bar'))tip.style.display='none';});
+canvas.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse'||e.buttons)return;
+  const [bx,by]=T.invert([e.clientX,e.clientY]),f=pickBase(view==='mk'&&FM.length?[...F,...FM.filter(u=>u.de)]:F,bx,by);
+  if(f!==hovOTA){hovOTA=f;drawMap();}
+  if(f&&view==='mk'){const n=f.m?d3.sum(f.m,(r,y)=>r&&(yr==null||y===yr)?d3.sum(r.k):0):0,v=f.m?hmed(hsum([f],[0,1],yr)):null;
+    tip.innerHTML=tipHTML((f.de?'ΔΕ ':'ΟΤΑ ')+(f.on||f.c),f.nn?'Νομός '+f.nn:'',[['Μεταβιβάσεις '+yrLabel(),f.m?fmt.format(n):'καμία στο μητρώο'],['Διάμεσο €/m² κατοικίας',fv('€',v)]],v!=null?chCol(v):null);place(e);}
+  else if(f){tip.innerHTML=tipHTML('ΟΤΑ '+(f.on||f.c),'Νομός '+(f.nn||'—')+', ΔΕ '+(f.d||'—'),[['Κωδικός',f.c],['Φάση',f.p.split('+').map(p=>PH[p]||p).join(', ')],['Γεωτεμάχια',f.p==='ektos'?'μόνο όρια ΟΤΑ':fmt.format(f.n)]]);place(e);}
+  else{const d=pickBase(D,bx,by);if(d){tip.innerHTML=tipHTML('Δημοτική Ενότητα '+d.n,'χωρίς γεωτεμάχια στα δεδομένα',[]);place(e);}else tip.style.display='none';}
+});
+canvas.addEventListener('pointerleave',()=>{tip.style.display='none';if(hovOTA){hovOTA=null;drawMap();}});
+/* keyboard: arrows pan, + and − zoom around the lens */
+canvas.addEventListener('keydown',e=>{
+  const sel=d3.select(canvas),d=e.shiftKey?240:80;
+  const mv={ArrowLeft:[d,0],ArrowRight:[-d,0],ArrowUp:[0,d],ArrowDown:[0,-d]}[e.key];
+  if(mv){e.preventDefault();zoom.translateBy(sel,mv[0]/T.k,mv[1]/T.k);return;}
+  if(e.key==='+'||e.key==='='){e.preventDefault();zoom.scaleBy(sel,1.4,[cx,cy]);}
+  else if(e.key==='-'||e.key==='_'){e.preventDefault();zoom.scaleBy(sel,1/1.4,[cx,cy]);}
+});
+function setKeyMin(on){const k=$('key');k.classList.toggle('min',on);const b=$('hidek');b.setAttribute('aria-expanded',String(!on));b.setAttribute('aria-label',on?'Ανάπτυξη υπομνήματος':'Σύμπτυξη υπομνήματος');}
+$('hidek').onclick=()=>{setKeyMin(!$('key').classList.contains('min'));
+  const ob=F.length?T.invert([cx,cy]):null;layout();if(BM)try{BM.resize();}catch(e){}if(ob){T=d3.zoomIdentity.translate(cx-ob[0]*T.k,cy-ob[1]*T.k).scale(T.k);d3.select(canvas).call(zoom.transform,T);}update();};
+$('helpb').onclick=()=>{$('help').classList.add('show');$('helpx').focus();};
+$('helpx').onclick=()=>$('help').classList.remove('show');
+$('help').addEventListener('click',e=>{if(e.target.id==='help')$('help').classList.remove('show');});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('help').classList.contains('show')){$('help').classList.remove('show');$('helpb').focus();}});
+const recolor=()=>{readColors();if(BM)try{BM.setStyle(bmStyle());}catch(e){}update();};
+const themeObs=new MutationObserver(recolor);themeObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',recolor);
+let first=true;
+const ro=new ResizeObserver(()=>{
+  const ob=F.length?T.invert([cx,cy]):null;layout();if(BM)try{BM.resize();}catch(e){}
+  if(ob&&!first){T=d3.zoomIdentity.translate(cx-ob[0]*T.k,cy-ob[1]*T.k).scale(T.k);d3.select(canvas).call(zoom.transform,T);}
+  update();
+});
+
+
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;};
+const bmStyle=()=>'https://tiles.openfreemap.org/styles/'+(isDark()?'dark':'positron');
+function syncBM(){if(!BM||!F.length)return;try{const c=proj.invert(T.invert([W/2,H/2]));BM.jumpTo({center:c,zoom:Math.log2(proj.scale()*T.k*2*Math.PI/512)});}catch(e){}}
+function loadBasemap(){
+  if(BM)return;
+  const css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css';document.head.appendChild(css);
+  const sc=document.createElement('script');sc.src='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';
+  sc.onload=()=>{try{
+    BM=new maplibregl.Map({container:'bm',style:bmStyle(),interactive:false,attributionControl:false,fadeDuration:0});
+    BM.on('error',()=>{});
+    BM.on('idle',()=>{if(!BMOK&&BM.isStyleLoaded()&&BM.areTilesLoaded()&&BM.queryRenderedFeatures().length){BMOK=true;$('bmattr').hidden=false;update();}});
+    syncBM();
+  }catch(e){BM=null;}};
+  document.head.appendChild(sc);
+}
+(async()=>{
+  readColors();if(innerWidth<600)setKeyMin(true);layout();
+  if(document.fonts)document.fonts.ready.then(()=>{MW.clear();update();});
+  ro.observe(document.body);
+  try{
+    let a=0,b=0,c=0;const st=()=>{$('status').textContent=`Φόρτωση δεδομένων… ${f1.format((a+b+c)/1e6)} MB`;};
+    const [stats,shapes,des]=await Promise.all([getJSON('data/ota_stats.json',n=>{a=n;st();}),getJSON('data/ota_shapes.json',n=>{b=n;st();}),getJSON('data/de_shapes.json',n=>{c=n;st();})]);
+    build(stats,shapes,des);initGoto();
+    const th=proj([22.95,40.63]),k=rIn/(25*pxkmAt(40.63));
+    T=d3.zoomIdentity.translate(cx-th[0]*k,cy-th[1]*k).scale(k);
+    d3.select(canvas).call(zoom).call(zoom.transform,T).on('dblclick.zoom',null);
+    first=false;$('status').remove();update();loadBasemap();
+  }catch(err){$('status').textContent='Τα δεδομένα δεν φορτώθηκαν: '+err.message;}
+})();
+}
+</script>
+</body>
+</html>
