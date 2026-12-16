@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Κτηματολόγιο και αγορά ακινήτων ανά ΟΤΑ</title>
-<meta name="evi:search" content="Map lens over Greece by cadastral municipality (ΟΤΑ) with two tabs: Hellenic Cadastre statistics and the property transfer register 2017–2026. A fixed circular lens sits on a full-screen map; coloured flags open radial bar charts around it for ownership type, land use, transfers per year, price per square metre, property category and zone price, compared with Greece. In the market tab municipalities are shaded by median housing price per m² for a chosen year. Similar to a magnifier lens map or radial chart ring.">
+<meta name="search" content="Map lens over Greece by cadastral municipality (ΟΤΑ) with two tabs: Hellenic Cadastre statistics and the property transfer register 2017–2026. A fixed circular lens sits on a full-screen map; coloured flags open radial bar charts around it for ownership type, land use, transfers per year, price per square metre, property category and zone price, compared with Greece. In the market tab municipalities are shaded by median housing price per m² for a chosen year. Similar to a magnifier lens map or radial chart ring.">
 <style>
 /* VOICE: a surveyor's instrument laid on the cadastral index map: quiet paper and sea, one graduated lens, readings that unfold around its rim.
    TYPE: Arial throughout, as the owner asked; weight and size carry the hierarchy.
@@ -33,6 +33,12 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ink);outli
 <style>
 #stage{position:fixed;inset:0;z-index:1}
 #map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#credit{position:fixed;right:12px;bottom:10px;z-index:4;display:flex;align-items:center;gap:11px;background:color-mix(in srgb,var(--paper) 92%,transparent);border-radius:8px;box-shadow:0 1px 4px #0002;padding:7px 11px 7px 8px;font-size:10.5px;line-height:1.36;color:var(--mute);max-width:min(355px,calc(100vw - 24px))}
+#credit img{height:62px;width:auto;display:block;flex:none}
+#credit b{display:block;color:var(--ink);font-size:11.5px;font-weight:700;margin-bottom:1px}
+#credit span{display:block}
+#credit a{color:inherit;text-decoration:none}#credit a:hover b{text-decoration:underline}
+@media(max-width:600px){#credit{right:6px;bottom:6px;padding:4px 8px 4px 5px;font-size:9px;gap:6px;max-width:calc(100vw - 12px)}#credit b{font-size:9.5px}#credit img{height:44px}}
 #bm{position:absolute;inset:0;pointer-events:none}
 #bmattr{position:absolute;right:8px;top:8px;z-index:3;font-size:11px;background:color-mix(in srgb,var(--paper) 85%,transparent);color:var(--mute);padding:2px 7px;border-radius:3px}
 #bmattr a{color:inherit}
@@ -149,7 +155,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ink);outli
 .help>div{background:var(--paper);max-width:600px;border-radius:10px;padding:22px 24px;max-height:85vh;overflow:auto;box-shadow:0 20px 60px rgb(0 0 0/.25)}
 .help h2{font:700 21px var(--serif);margin:0 0 10px}
 .help h3{font:700 17px var(--serif);margin:16px 0 6px}
-.help p{margin:0 0 10px;max-width:68ch}
+.help p{margin:0 0 10px;max-width:68ch;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
 .help button{font:600 14px var(--sans);background:var(--ink);color:var(--paper);border:0;border-radius:6px;padding:10px 18px;min-height:44px;cursor:pointer}
 .src{position:fixed;z-index:0;right:12px;bottom:8px;left:12px;font-size:11.5px;line-height:1.35;color:var(--mute);text-align:end;text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 6px var(--land);pointer-events:none;text-wrap:balance}
 @media(max-width:600px){.key{width:auto;right:14px;padding:10px 12px}.key h1{font-size:19px;margin-bottom:6px}.src{font-size:10.5px;text-align:start}}
@@ -157,7 +163,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ink);outli
 <section class="key" id="key" aria-label="Υπόμνημα">
   <div class="khead">
     <h1 id="ktitle">Κτηματολόγιο ανά ΟΤΑ</h1>
-    <button class="ibtn" id="helpb" type="button" aria-label="Πώς διαβάζεται ο χάρτης"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg></button>
+    <button class="ibtn" id="helpb" type="button" aria-label="Πώς χρησιμοποιείται ο χάρτης"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg></button>
     <button class="ibtn" id="hidek" type="button" aria-expanded="true" aria-controls="kbody" aria-label="Σύμπτυξη υπομνήματος"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
   </div>
   <div class="vtabs" role="tablist"><button type="button" role="tab" id="vt-kt" aria-selected="true">Κτηματολόγιο</button><button type="button" role="tab" id="vt-mk" aria-selected="false">Αγορά ακινήτων</button></div>
@@ -169,20 +175,27 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ink);outli
 </section>
 <div class="help" id="help" role="dialog" aria-modal="true" aria-labelledby="hh">
   <div>
-    <h2 id="hh">Πώς διαβάζεται</h2>
-    <p>Ο φακός μένει σταθερός· σύρετε ή μεγεθύνετε τον χάρτη για να φέρετε άλλους ΟΤΑ κάτω από αυτόν. Ένας ΟΤΑ μετρά στον φακό όταν το περίγραμμά του φτάνει μέσα στον εσωτερικό κύκλο. Στο υπόβαθρο φαίνονται τα όρια όλων των Δημοτικών Ενοτήτων (2021)· τα λεπτότερα όρια είναι οι κτηματολογικοί ΟΤΑ.</p>
-    <p>Οι σημαίες «Είδος ιδιοκτησίας», «Χρήσεις γης», «CORINE Land Cover» και «Δασική πληροφορία» ανοίγουν από ένα ραβδόγραμμα γύρω από τον δακτύλιο, με μία ράβδο ανά κατηγορία. Το μήκος της ράβδου είναι η τιμή στον φακό· η σκούρα γραμμή που την τέμνει είναι η τιμή για όλη την Ελλάδα· η διάστικτη γραμμή είναι το άκρο της κλίμακας.</p>
-    <p>Οι μπεζ σημαίες αλλάζουν ανάμεσα σε όλους τους ΟΤΑ του φακού και μόνο σε αυτόν του κέντρου, και, στις χρήσεις γης, ανάμεσα σε ποσοστό εμβαδού και ποσοστό γεωτεμαχίων. Στα κινητά ανοίγει ένα διάγραμμα κάθε φορά.</p>
-    <p>Είδος ιδιοκτησίας: ποσοστό των γεωτεμαχίων που είναι απλά γεωτεμάχια, απλές κάθετες, απλές οριζόντιες ή οριζόντιες επί καθέτου. Χρήσεις γης: 7 ομάδες από το πρώτο ψηφίο του κωδικού κύριας χρήσης. Τα ποσοστά υπολογίζονται μόνο επί των γεωτεμαχίων με στοιχεία· όσα δεν έχουν (προκαταρκτική φάση, γεωτεμάχια χωρίς καταγεγραμμένη χρήση) μένουν εκτός, και η κάρτα δείχνει πόσο από τον φακό καλύπτεται. Όπου ο φακός δεν έχει καθόλου στοιχεία, το διάγραμμα μένει κενό· οι ΟΤΑ φαίνονται μόνο με τα όριά τους.</p>
-    <p>Δασική πληροφορία: οι 8 κατηγορίες των δασικών χαρτών (πεδίο KATHGORDX: ΔΔ, ΑΔ, ΠΔ, ΔΑ, ΧΧ, ΠΧ, ΑΧ, ΧΑ), ως ποσοστό της έκτασης των ΟΤΑ του φακού· τα εμβαδά υπολογίζονται από τις γεωμετρίες. ΟΤΑ χωρίς πολύγωνα δασικού χάρτη μετρούν με 0%.</p>
-    <p>CORINE Land Cover: οι 15 κατηγορίες του επιπέδου 2 του CORINE 2018, ως ποσοστό της έκτασης των ΟΤΑ του φακού. Τα εμβαδά υπολογίζονται στην ισοδύναμη προβολή EPSG:3035 από τα πολύγωνα CORINE ανά ΟΤΑ· τα χρώματα ακολουθούν το υπόμνημα του CORINE.</p>
+    <h2 id="hh">Πώς χρησιμοποιείται ο χάρτης</h2>
+    <p>Ο φακός παραμένει σταθερός. Μπορείτε να σύρετε ή να μεγεθύνετε τον χάρτη για να φέρετε άλλους ΟΤΑ κάτω από τον φακό. Ένας ΟΤΑ προσμετράται στον φακό όταν το περίγραμμά του φτάνει μέσα στον εσωτερικό κύκλο. Στο υπόβαθρο φαίνονται τα όρια όλων των Δημοτικών Ενοτήτων (2021) κατά την ΕΛΣΤΑΤ. Τα επιμέρους όρια που εμφανίζονται είναι των προ-Καποδιστριακών ΟΤΑ σύμφωνα με το Κτηματολόγιο.</p>
+    <p>Οι σημαίες/ribbons «Είδος ιδιοκτησίας», «Χρήσεις γης» (κατά Κτηματολόγιο), «CORINE Land Cover» και «Δασική πληροφορία» ανοίγουν από ένα ραβδόγραμμα γύρω από τον δακτύλιο, με μία ράβδο ανά κατηγορία. Το μήκος της ράβδου είναι η τιμή εντός της επιλεγμένης περιοχής του φακού, ενώ η σκούρα γραμμή που την τέμνει είναι η αντίστοιχη τιμή για όλη την Ελλάδα. Η διάστικτη γραμμή αποτελεί το άκρο της κλίμακας.</p>
+    <p>Οι μπεζ σημαίες αλλάζουν ανάμεσα σε όλους τους ΟΤΑ του φακού και μόνο σε αυτόν του κέντρου, και, στις χρήσεις γης, ανάμεσα σε ποσοστό εμβαδού και ποσοστό γεωτεμαχίων. Σε κινητές συσκευές μπορεί να ανοίξει ένα διάγραμμα κάθε φορά.</p>
+    <p>Είδος ιδιοκτησίας: ποσοστό των γεωτεμαχίων που είναι απλά γεωτεμάχια, απλές κάθετες, απλές οριζόντιες ή οριζόντιες επί καθέτου. Χρήσεις γης: 7 ομάδες από το πρώτο ψηφίο του κωδικού κύριας χρήσης. Τα ποσοστά υπολογίζονται μόνο επί των γεωτεμαχίων που παρέχουν τέτοια στοιχεία. Όσα δεν έχουν (προκαταρκτική φάση κτηματογράφησης, γεωτεμάχια χωρίς καταγεγραμμένη χρήση) μένουν εκτός, και η κάρτα δείχνει πόσο από τον φακό καλύπτεται. Όπου ο φακός δεν έχει καθόλου στοιχεία, το διάγραμμα παραμένει κενό και οι συγκεκριμένοι ΟΤΑ φαίνονται μόνο με τα όριά τους.</p>
+    <p><strong></strong>Δασική πληροφορία:</strong> οι 8 κατηγορίες των δασικών χαρτών (πεδίο KATHGORDX: ΔΔ, ΑΔ, ΠΔ, ΔΑ, ΧΧ, ΠΧ, ΑΧ, ΧΑ), ως ποσοστό της έκτασης των ΟΤΑ του φακού. Τα εμβαδά υπολογίζονται από τις επιμέρους γεωμετρίες. ΟΤΑ χωρίς πολύγωνα δασικού χάρτη μετρούν με 0%.</p>
+    <p><strong></strong>CORINE Land Cover:</strong> οι 15 κατηγορίες του επιπέδου 2 του CORINE 2018, ως ποσοστό της έκτασης των ΟΤΑ του φακού. Τα εμβαδά υπολογίζονται στην ισοδύναμη προβολή EPSG:3035 από τα πολύγωνα CORINE ανά επιμέρους προ-Καποδιστριακό ΟΤΑ. Τα χρώματα ακολουθούν το επίσημο υπόμνημα του CORINE.</p>
+    <p><strong></strong>Υπόβαθρο:</strong> ο χάρτης βάσης (basemap) είναι του OpenFreeMap, με δεδομένα OpenStreetMap.</p>
     <h3>Αγορά ακινήτων</h3>
-    <p>Η καρτέλα «Αγορά ακινήτων» δείχνει το Μητρώο Αξιών Μεταβιβάσεων Ακινήτων 2017–2026 (το 2026 έως 2 Δεκεμβρίου). Κάθε εγγραφή του μητρώου είναι ένα ακίνητο μιας μεταβίβασης, όχι ένα συμβόλαιο. Το «Δημοτικό ή Κοινοτικό Διαμέρισμα» αντιστοιχίστηκε σε κτηματολογικό ΟΤΑ με βάση το όνομα, μέσα στον ίδιο νομό και κοντά στον δήμο της εγγραφής. Για Ρόδο και Κω, που είναι εκτός κτηματογράφησης, ο χάρτης έχει τα όρια των ΟΤΑ χωρίς στοιχεία γεωτεμαχίων.</p>
-    <p>Χρώμα των ΟΤΑ: η διάμεση τιμή €/m² κατοικίας (διαμερίσματα και μονοκατοικίες) του επιλεγμένου έτους, όπου υπάρχουν τουλάχιστον 5 εγγραφές. Τιμή €/m²: Τίμημα Δικαιώματος / Επιφάνεια Κύριων Χώρων, ή / Επιφάνεια Οικοπέδου όταν δεν υπάρχουν κύριοι χώροι, μόνο για πλήρη κυριότητα σε ποσοστό 100%. Στα οικόπεδα το δικαίωμα και το ποσοστό είναι στα πεδία του οικοπέδου.</p>
+    <p>Η καρτέλα «Αγορά ακινήτων» παρέχει δεδομένα από το Μητρώο Αξιών Μεταβιβάσεων Ακινήτων 2017–2026 του Υπουργείου Οικονομικών (το 2026 έως 2 Δεκεμβρίου). Κάθε εγγραφή του μητρώου αντιστοιχεί σε ένα ακίνητο μιας μεταβίβασης. Το «Δημοτικό ή Κοινοτικό Διαμέρισμα» αντιστοιχήθηκε σε προ-Καποδιστριακό ΟΤΑ με βάση το όνομα, μέσα στον ίδιο νομό και κοντά στον δήμο της εγγραφής. Για τις περιπτώσεις της Ρόδου και της Κω, που είναι εκτός κτηματογράφησης, ο χάρτης έχει τα όρια των ΟΤΑ χωρίς στοιχεία γεωτεμαχίων.</p>
+    <p>Χρώμα των ΟΤΑ: η διάμεση τιμή €/m² κατοικίας (διαμερίσματα και μονοκατοικίες) του επιλεγμένου έτους, όπου υπάρχουν τουλάχιστον 5 εγγραφές. Τιμή €/m²: Τίμημα Δικαιώματος / Επιφάνεια Κύριων Χώρων, ή / Επιφάνεια Οικοπέδου όταν δεν υπάρχουν κύριοι χώροι, μόνο για δικαιώματα πλήρους κυριότητας σε ποσοστό 100%.</p>
     <p>Οι ράβδοι ανά έτος δείχνουν το πλήθος των εγγραφών στον φακό· το σκουρότερο τμήμα είναι εντός ΑΠΑΑ, το ανοιχτό εκτός. Η σκούρα γραμμή εκεί είναι η πανελλαδική εξέλιξη κλιμακωμένη στο σύνολο του φακού, για να συγκρίνεται η τάση. Κάντε κλικ σε ράβδο έτους για να επιλέξετε το έτος. Οι διάμεσες τιμές με λιγότερες από 5 εγγραφές δεν εμφανίζονται.</p>
+    <h3>Σχετικά</h3>
+    <p>Ο χάρτης αναπτύχθηκε από το Εργαστήριο Κτηματολογίου και Συστημάτων Γεωγραφικών Πληροφοριών του Τομέα Κτηματολογίου, Φωτογραμμετρίας και Χαρτογραφίας, Τμήμα Αγρονόμων και Τοπογράφων Μηχανικών, Α.Π.Θ. © 2026 Σεβαστή Χαλκίδου.</p>
     <button id="helpx" type="button">Κλείσιμο</button>
   </div>
 </div>
+<footer id="credit">
+  <img id="creditlogo" src="logo.png" alt="Εργαστήριο CAD-GIS" onerror="this.remove()">
+  <div><a href="https://cadgis.topo.auth.gr/" target="_blank" rel="noopener"><b>Εργαστήριο Κτηματολογίου και Συστημάτων Γεωγραφικών Πληροφοριών</b></a><span>Τομέας Κτηματολογίου, Φωτογραμμετρίας και Χαρτογραφίας</span><span>Τμήμα Αγρονόμων και Τοπογράφων Μηχανικών, Α.Π.Θ.</span><span>© 2026 Σεβαστή Χαλκίδου, Επίκ. Καθηγήτρια Τ.Α.Τ.Μ‑Α.Π.Θ</span></div>
+</footer>
 <div class="src" id="src">Δεδομένα: Ελληνικό Κτηματολόγιο, γεωτεμάχια λειτουργούντος, ανάρτησης και προκαταρκτικών, CORINE Land Cover 2018 (επίπεδο 2), εμβαδά σε EPSG:3035, δασικοί χάρτες (KATHGORDX), όρια ΟΤΑ από συνένωση των γεωτεμαχίων ανά 5 πρώτα ψηφία ΚΑΕΚ, υπόβαθρο: Δημοτικές Ενότητες 2021</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
